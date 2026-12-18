@@ -823,3 +823,57 @@ def import_campaigns(data: AdReport, ctx=Depends(session)):
 @router.post("/acquisition/campaigns/import")
 def import_agency_campaigns(data: AdReport, ctx=Depends(session)):
     return apply_report(ctx, data, True)
+
+
+@router.get("/overview")
+def overview(centre_id: UUID | None = None, ctx=Depends(session)):
+    from datetime import datetime, timedelta
+
+    db, u = ctx
+    if centre_id:
+        c = centre(ctx, centre_id)
+        membership.check(db, c.id)
+        source = "select id,name,stage,source,created from leads where centre=:cid"
+        zone = c.zone
+        outcome = "Enrolled"
+    else:
+        require(u, "admin")
+        source = "select id,name,stage,business as source,created from prospects where agency=:agency"
+        zone = "UTC"
+        outcome = "Won"
+    params = dict(cid=centre_id, agency=u.agency)
+    today = datetime.now(ZoneInfo(zone)).date()
+    days = [today - timedelta(days=i) for i in reversed(range(7))]
+    totals = {
+        r.day: r
+        for r in query(
+            db,
+            f"""select (created at time zone :z)::date as day,count(*) n,
+        count(*) filter(where stage=:stage) wins from ({source}) s
+        where (created at time zone :z)::date between :start and :end group by 1""",
+            **params,
+            z=zone,
+            stage=outcome,
+            start=days[0],
+            end=today,
+        )
+    }
+    return dict(
+        labels=[day.strftime("%a") for day in days],
+        series=[
+            [totals[day][key] if day in totals else 0 for day in days]
+            for key in ["n", "wins"]
+        ],
+        stages=[
+            [r.stage, r.n]
+            for r in query(
+                db,
+                f"select stage,count(*) n from ({source}) s group by stage order by n desc,stage",
+                **params,
+            )
+        ],
+        recent=[
+            dict(r)
+            for r in query(db, source + " order by created desc,id limit 5", **params)
+        ],
+    )

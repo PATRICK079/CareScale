@@ -30,6 +30,15 @@ class Creative(Payload):
     media: UUID | None = None
 
 
+def profile_target(location):
+    if not all(location.get(k) for k in ("street", "city", "country")):
+        return None
+    return {
+        k: location.get(k)
+        for k in ("street", "city", "region", "postal", "country", "radius", "units")
+    }
+
+
 class Brief(Payload):
     objective: Note
     target: int = Field(ge=1, le=100000)
@@ -166,7 +175,14 @@ def check_edit(ctx, data):
             409, "Pause the campaign and complete review before activation"
         )
     if data.status == "Active" and row.status != "Active":
-        if centre(ctx, row.centre).partner:
+        current = centre(ctx, row.centre)
+        if row.brief and row.brief.get("target_profile") != profile_target(
+            current.location
+        ):
+            raise HTTPException(
+                409, "The centre profile changed. Review the campaign again."
+            )
+        if current.partner:
             require(u, "admin", "agent")
     if changed:
         query(
@@ -257,7 +273,7 @@ def timeline(cid: UUID, key: UUID, ctx=Depends(session)):
 @router.post("/{cid}/{key}")
 def transition(cid: UUID, key: UUID, data: Action, ctx=Depends(session)):
     db, u = ctx
-    access(ctx, cid, True)
+    profile = access(ctx, cid, True).location
     row = get_campaign(db, cid, key)
     if row.review_version != data.version:
         raise HTTPException(409, "Campaign changed. Review the latest version")
@@ -266,6 +282,14 @@ def transition(cid: UUID, key: UUID, data: Action, ctx=Depends(session)):
     brief = row.brief
     budget = row.approved_budget
     rules = policy(db, cid)
+    if (
+        action in ("Internal review", "Submit", "Approve")
+        and brief
+        and brief.get("target_profile") != profile_target(profile)
+    ):
+        raise HTTPException(
+            409, "Centre address or radius changed. Save a new brief before review."
+        )
     if action == "Comment":
         if not data.note:
             raise HTTPException(422, "Enter a comment")
@@ -301,6 +325,7 @@ def transition(cid: UUID, key: UUID, data: Action, ctx=Depends(session)):
             ):
                 raise HTTPException(422, "Invalid campaign media")
         brief = data.brief.model_dump(mode="json", by_alias=True)
+        brief["target_profile"] = profile_target(profile)
         brief["assigned"] = [
             m["name"] for m in roster(ctx, cid) if m["id"] in data.brief.team
         ]

@@ -26,4 +26,4 @@ Existing security-definer routines, mail delivery and workers bypass normal API 
 
 ## Rollout
 
-Back up the database. Stop old application processes, apply Alembic through 026, deploy matched frontend, API and worker versions, then verify access from an owner and an unrelated agency. Review existing membership and invitation data before granting access. Use a separate database for demo seed and test runs. Never enable demo authentication on a public host.
+Back up the database. Stop old application processes, apply Alembic through head, deploy matched frontend, API and worker versions, then verify access from an owner and an unrelated agency. Review existing membership and invitation data before granting access. Use a separate database for demo seed and test runs. Never enable demo authentication on a public host.

@@ -1,6 +1,8 @@
 "use client";
 import { Marketing, brand } from "./marketing";
+import { Auth, AccessFrame } from "./auth";
 import { Locations, LocationContext, type Business } from "./locations";
+import Overview from "./overview";
 import Priorities from "./priorities";
 import {
   Join,
@@ -113,11 +115,7 @@ function Secure({ owner = false }: { owner?: boolean }) {
   return !isLoaded ? null : isSignedIn ? (
     <Workspace key={userId} token={getToken} />
   ) : owner ? (
-    <main className="login">
-      {brand}
-      <h1>Owner sign in</h1>
-      <SignInButton />
-    </main>
+    <Auth mode="sign-in" />
   ) : (
     <Marketing login={<SignInButton />} />
   );
@@ -318,6 +316,9 @@ function Board({ token, change, logout, location, selectLocation }: Scope) {
         ) : (
           <>
             {q.error?.message}
+            {!demo && q.error?.message === "Invitation required" && (
+              <Link href="/onboarding">Set up a new business</Link>
+            )}
             {location && (
               <button onClick={() => selectLocation("")}>
                 Return to primary workspace
@@ -429,7 +430,9 @@ function Board({ token, change, logout, location, selectLocation }: Scope) {
           ],
         ] as const)
       : []),
-    ["Enrolled", sum("enrolled"), Users],
+    ...(admin && !current
+      ? ([["Client centres", rows.length, Building2]] as const)
+      : ([["Enrolled", sum("enrolled"), Users]] as const)),
     ["Available spaces", sum("capacity") - sum("enrolled"), Building2],
     ["Tasks completed", done(tasks) + " / " + tasks.length, CheckCheck],
     ["Overdue", overdue, CalendarClock],
@@ -486,7 +489,8 @@ function Board({ token, change, logout, location, selectLocation }: Scope) {
         <header>
           <div>
             <small>
-              {demo ? "DEMO  /  " : ""}
+              {demo ? "Demo · " : ""}
+              {view === "Overview" ? "Welcome, " + d.me.name + " · " : ""}
               {admin ? "Agency workspace" : d.role}
             </small>
             <h1>
@@ -700,6 +704,9 @@ function Board({ token, change, logout, location, selectLocation }: Scope) {
           </section>
         )}
         {view === "Overview" && (
+          <Overview d={d} api={api} cid={current?.id} navigate={navigate} />
+        )}
+        {view === "Overview" && (
           <Priorities
             key={current?.id || "all"}
             compact
@@ -754,6 +761,22 @@ function Board({ token, change, logout, location, selectLocation }: Scope) {
                               {c.name}
                             </button>
                             {c.owner_name}
+                            <p>
+                              {[
+                                c.location.street,
+                                c.location.city,
+                                c.location.region,
+                                c.location.postal,
+                                c.location.country,
+                              ]
+                                .filter(Boolean)
+                                .join(", ") || "Address pending"}
+                            </p>
+                            <span className="cs-stage">
+                              {c.services.length
+                                ? c.services.length + " delegated services"
+                                : "View only"}
+                            </span>
                           </td>
                           <td>
                             <small>{c.tier}</small>
@@ -1227,8 +1250,7 @@ function OwnerLogin() {
       />
     );
   return (
-    <main className="login">
-      {brand}
+    <AccessFrame>
       <h1>Owner and team sign in</h1>
       <p>Enter your personal team code or the centre owner code.</p>
       <form onSubmit={enter}>
@@ -1249,7 +1271,7 @@ function OwnerLogin() {
         Explore independent owner demo
       </button>
       <Join />
-    </main>
+    </AccessFrame>
   );
 }
 import Workflows from "./workflows";

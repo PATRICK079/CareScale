@@ -56,11 +56,13 @@ export function Locations({
   return (
     <div className="space-y-4 mb-5">
       <article>
-        <h2>
-          {b.name} · {c.name}
-        </h2>
+        <h2>Business profile · {c.name}</h2>
         <p>
           {b.independent ? "Independent location" : "Connected to " + d.agency}
+        </p>
+        <p>
+          Local advertising uses this centre’s physical address. Save your
+          street, city and country for campaign planning.
         </p>
         <form
           key={JSON.stringify(values)}
@@ -93,6 +95,17 @@ export function Locations({
                 />
               </label>
             ))}
+            {d.role === "owner" && (
+              <label>
+                Capacity
+                <input
+                  type="number"
+                  name="capacity"
+                  min={Math.max(1, c.enrolled)}
+                  defaultValue={c.capacity || ""}
+                />
+              </label>
+            )}
             <label>
               Distance
               <select name="units" defaultValue={values.units || "mi"}>

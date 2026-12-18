@@ -30,6 +30,7 @@ type Brief = {
   target: number;
   audience: string;
   location: string;
+  target_profile?: Record<string, string> | null;
   offer: string;
   team: string[];
   assigned: string[];
@@ -261,6 +262,22 @@ function Preview({ brief: b, api, path }: PreviewProps) {
       </p>
       <p>
         {b.audience} · {b.location}
+        {b.target_profile && (
+          <span className="block">
+            Reviewed address ·{" "}
+            {[
+              b.target_profile.street,
+              b.target_profile.city,
+              b.target_profile.region,
+              b.target_profile.postal,
+              b.target_profile.country,
+            ]
+              .filter(Boolean)
+              .join(", ")}{" "}
+            {b.target_profile.radius &&
+              " · " + b.target_profile.radius + " " + b.target_profile.units}
+          </span>
+        )}
       </p>
       {b.offer && <p>Offer · {b.offer}</p>}
       <small>Team · {b.assigned.join(", ") || "Unassigned"}</small>
@@ -291,11 +308,13 @@ const empty = (): Creative => ({
   media: null,
 });
 function Editor({
+  area,
   brief,
   settings,
   busy,
   save,
 }: {
+  area: string;
   brief: Brief | null;
   settings: Settings;
   busy: boolean;
@@ -343,7 +362,7 @@ function Editor({
             required
             maxLength={150}
             name="location"
-            defaultValue={brief?.location}
+            defaultValue={brief?.location || area}
           />
         </label>
         <label>
@@ -558,6 +577,7 @@ function Panel(
             media cleared for advertising.
           </p>
           <Editor
+            area={d.centres.find((c) => c.id === cid)?.location.city || ""}
             key={r.version}
             settings={s}
             brief={r.brief}

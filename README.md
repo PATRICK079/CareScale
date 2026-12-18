@@ -1,5 +1,7 @@
 # CareScale
 
+See [CareScale V2 implementation and release notes](docs/redesign.md) for the current public routes, onboarding flags and migration requirements.
+
 **Helping childcare businesses grow.**
 
 CareScale combines childcare CRM, campaigns, enrolment, communications and AI-assisted follow-up for independent childcare businesses and agencies. See the [Phase 1 inspection, decisions and limitations](docs/carescale.md).

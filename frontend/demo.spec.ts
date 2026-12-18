@@ -96,7 +96,7 @@ test("live two-way notifications and workspace controls", async ({
   const owner = await context.newPage();
   await owner.goto(base + "/owner");
   await owner.getByLabel("Owner code").fill(code);
-  await owner.getByText("Sign in", { exact: true }).click();
+  await owner.getByRole("button", { name: "Sign in", exact: true }).click();
   await owner.getByRole("button", { name: "Reports" }).click();
   await expect(owner.getByText("Reports are locked")).toBeVisible();
   await owner.getByRole("button", { name: "Overview" }).click();
@@ -174,7 +174,7 @@ test("growth isolation, delegated operation and owner enrollment", async ({
   owner.setDefaultTimeout(5000);
   await owner.goto(base + "/owner");
   await owner.getByLabel("Owner code").fill(code);
-  await owner.getByText("Sign in", { exact: true }).click();
+  await owner.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(
     owner.getByRole("heading", { name: "Acorn House" }),
   ).toBeVisible();
@@ -241,7 +241,7 @@ test("membership plan changes apply to a signed-in owner", async ({
   owner.setDefaultTimeout(6000);
   await owner.goto(base + "/owner");
   await owner.getByLabel("Owner code").fill(code);
-  await owner.getByText("Sign in", { exact: true }).click();
+  await owner.getByRole("button", { name: "Sign in", exact: true }).click();
   await owner.getByRole("button", { name: /Reports/ }).click();
   await expect(owner.getByText("Reports are locked")).toBeVisible();
   const click = (name: string) =>
@@ -310,7 +310,7 @@ test("teammate accepts an invitation and submits recurring task evidence", async
   await staff.getByText("Join team", { exact: true }).click();
   const token = (await staff.getByRole("status").innerText()).split(" · ")[1];
   await staff.getByLabel("Owner code").fill(token);
-  await staff.getByText("Sign in", { exact: true }).click();
+  await staff.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(
     staff.getByRole("heading", { name: "Acorn House" }),
   ).toBeVisible();
@@ -451,7 +451,7 @@ test("parent inbox live SMS, manual takeover, tour and failure", async ({
   await page.getByText("Enter as agency admin").click();
   await owner.goto(base + "/owner");
   await owner.getByLabel("Owner code").fill(code);
-  await owner.getByText("Sign in", { exact: true }).click();
+  await owner.getByRole("button", { name: "Sign in", exact: true }).click();
   for (const p of [page, owner]) {
     p.setDefaultTimeout(8000);
     await p.getByRole("button", { name: "Conversations", exact: true }).click();

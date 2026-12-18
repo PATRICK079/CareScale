@@ -38,6 +38,7 @@ class NewLocation(Zone):
 
 
 class Location(Zone):
+    capacity: int | None = Field(None, ge=1, le=100000)
     country: str
     region: Name | None = None
     city: Name
@@ -129,11 +130,20 @@ def update(data: Location, ctx=Depends(session)):
     db, u = ctx
     if not (u.role == "owner" or u.role == "staff" and u.manager):
         raise HTTPException(403, "Business manager required")
+    if data.capacity is not None:
+        require(u, "owner")
+        if not query(
+            db,
+            "update centres set capacity=:n where id=:id and enrolled<=:n returning id",
+            id=u.centre,
+            n=data.capacity,
+        ).first():
+            raise HTTPException(422, "Capacity cannot be below enrolment")
     query(
         db,
         "update centres set zone=:z,location=cast(:loc as jsonb) where id=:id",
         z=data.zone,
-        loc=data.model_dump_json(exclude={"zone"}),
+        loc=data.model_dump_json(exclude={"zone", "capacity"}),
         id=u.centre,
     )
     query(

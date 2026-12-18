@@ -457,6 +457,8 @@ function Records({
   );
   const submitButton = <button disabled={busy}>Save record</button>;
   function campaignForm(c?: Campaign) {
+    const target = centre(c?.centre || scope);
+    const address = target?.location;
     return (
       <form
         onSubmit={(e) =>
@@ -468,6 +470,33 @@ function Records({
         }
       >
         {!c && pick}
+        {!acq && address && (
+          <div className="cs-target">
+            <strong>Local advertising · {target?.name}</strong>
+            <p>
+              {address.street && address.city && address.country
+                ? [
+                    address.street,
+                    address.city,
+                    address.region,
+                    address.postal,
+                    address.country,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")
+                : "Complete the physical address in Business profile."}
+            </p>
+            {address.radius && (
+              <p>
+                Service radius · {address.radius} {address.units}
+              </p>
+            )}
+            <p>
+              Planning only · Address verification and paid publishing
+              unavailable. Active status is local.
+            </p>
+          </div>
+        )}
         <label>
           Campaign name
           <input required name="name" defaultValue={c?.name} />

@@ -1,5 +1,9 @@
 # CareScale progress
 
+## V2 interface
+
+[Implementation and release notes](redesign.md) cover the public site, account setup, demo intake, workspace changes and centre-based advertising briefs. Apply migrations through 028. Live provider validation remains pending.
+
 ## CareScale foundation
 
 See [Phase 1](carescale.md) for current architecture, rollout and limitations. Revisions 024 through 026 introduce childcare organisations, owner-managed locations, manager permissions and revocable partner access. The original module milestones below describe the earlier implementation.

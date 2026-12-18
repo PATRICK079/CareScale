@@ -201,6 +201,45 @@ export function Frame({
     [panel, set] = useState(""),
     [query, search] = useState(""),
     [category, filter] = useState("");
+  const drawer = useRef<HTMLElement>(null),
+    trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!collapsed || !matchMedia("(max-width: 900px)").matches) return;
+    const button = trigger.current,
+      side = drawer.current;
+    if (!side) return;
+    const resize = () => {
+      if (window.innerWidth > 900) toggle(false);
+    };
+    const keys = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        toggle(false);
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const items = side.querySelectorAll<HTMLButtonElement>(
+        "button:not(:disabled)",
+      );
+      const first = items[0],
+        last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      }
+      if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    side.querySelector("button")?.focus();
+    document.addEventListener("keydown", keys);
+    window.addEventListener("resize", resize);
+    return () => {
+      document.removeEventListener("keydown", keys);
+      window.removeEventListener("resize", resize);
+      button?.focus();
+    };
+  }, [collapsed]);
   const dialog = useRef<HTMLDialogElement>(null);
   const admin = d.role === "admin",
     agencyUser = admin || d.role === "agent",
@@ -289,7 +328,17 @@ export function Frame({
         (agencyUser ? "agency" : "owner")
       }
     >
-      <aside>
+      {collapsed && (
+        <div
+          aria-hidden="true"
+          className="cs-shade"
+          onClick={() => toggle(false)}
+        />
+      )}
+      <aside ref={drawer} id="cs-drawer">
+        <button className="cs-close" onClick={() => toggle(false)}>
+          Close menu ×
+        </button>
         <strong className="brand">
           {me.logo ? (
             <span
@@ -327,11 +376,22 @@ export function Frame({
             </div>
           ))}
         </nav>
-        {admin && <button onClick={templates}>Manage templates</button>}
+        {admin && (
+          <button
+            onClick={() => {
+              if (window.innerWidth <= 900) toggle(false);
+              templates();
+            }}
+          >
+            Manage templates
+          </button>
+        )}
       </aside>
       <div className="stage">
         <div className="bar">
           <button
+            ref={trigger}
+            aria-controls="cs-drawer"
             aria-label="Toggle sidebar"
             onClick={() => toggle(!collapsed)}
           >

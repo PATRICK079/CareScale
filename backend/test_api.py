@@ -1716,3 +1716,190 @@ def test_representative_and_manager_scope():
         == 200
     )
     assert client.get("/api/v1/centres", headers=remote).status_code == 403
+
+
+def test_demo_intake():
+    event = dict(
+        id=str(uuid4()),
+        name="Test",
+        business="Example",
+        role="Agency",
+        email=str(uuid4()) + "@example.org",
+        size="Small",
+        preferred="2099-01-01T10:30",
+        zone="Europe/London",
+        consent=True,
+    )
+    for key, value in [
+        ("zone", "Not/AZone"),
+        ("preferred", "2000-01-01T10:30"),
+        ("consent", False),
+    ]:
+        assert (
+            client.post("/api/v1/demo-requests", json={**event, key: value}).status_code
+            == 422
+        )
+    for _ in range(2):
+        assert client.post("/api/v1/demo-requests", json=event).json() == {
+            "received": True
+        }
+    with engine.begin() as db:
+        assert (
+            db.scalar(
+                text("select count(*) from demo_requests where id=:id"),
+                dict(id=event["id"]),
+            )
+            == 1
+        )
+
+
+def test_verified_setup(monkeypatch):
+    from app import setup
+
+    assert client.get("/api/v1/setup", headers=auth("admin")).status_code == 403
+    monkeypatch.setattr(setup, "demo", False)
+    monkeypatch.setenv("CARESCALE_SELF_SERVICE", "1")
+    monkeypatch.setenv("CARESCALE_LEGAL_VERSION", "v1")
+    monkeypatch.setenv("CARESCALE_TERMS_URL", "https://example.org/terms")
+    monkeypatch.setenv("CARESCALE_PRIVACY_URL", "https://example.org/privacy")
+    assert client.get("/api/v1/setup", headers=auth("admin")).status_code == 403
+    try:
+        for role in ["care", "agency"]:
+            subject = "member-" + str(uuid4())
+            app.dependency_overrides[identify] = lambda subject=subject: (
+                subject,
+                "verified@example.org",
+                None,
+            )
+            info = dict(
+                role=role,
+                contact="Taylor",
+                name="Early Years",
+                email="office@example.org",
+                country="US",
+                currency="USD",
+                zone="America/Chicago",
+                units="mi",
+                legal="v1",
+            )
+            data = dict(step=5, draft=info)
+            assert client.get("/api/v1/setup").json()["draft"] == {}
+            assert client.post("/api/v1/setup", json=data).status_code == 200
+            assert client.get("/api/v1/setup").json()["draft"] == info
+            if role == "care":
+                assert (
+                    client.post("/api/v1/setup/complete", json=data).status_code == 422
+                )
+                info.update(
+                    street="1 Main", city="Chicago", region="IL", postal="60601"
+                )
+            for existing in [False, True]:
+                assert (
+                    client.post("/api/v1/setup/complete", json=data).json()["existing"]
+                    == existing
+                )
+            rows = client.get("/api/v1/centres").json()["centres"]
+            assert len(rows) == (1 if role == "care" else 0)
+            if rows:
+                assert (
+                    rows[0]["partner"] is None
+                    and rows[0]["location"]["street"] == "1 Main"
+                )
+    finally:
+        app.dependency_overrides.pop(identify, None)
+
+
+def test_overview_and_target_isolation():
+    from app.campaign_review import profile_target
+
+    a, b = centres("admin")[:2]
+    owner = auth("owner-" + a["id"])
+    path = "/api/v1/overview"
+    assert client.get(path, headers=owner).status_code == 403
+    assert client.get(path, headers=auth("admin")).status_code == 200
+    assert client.get(path + "?centre_id=" + b["id"], headers=owner).status_code == 404
+    result = client.get(path + "?centre_id=" + a["id"], headers=owner)
+    assert result.status_code == 200 and len(result.json()["labels"]) == 7
+    assert profile_target({"city": "Lagos"}) is None
+    assert (
+        profile_target(
+            {"city": "Lagos", "country": "NG", "street": "1 High", "phone": "private"}
+        )["street"]
+        == "1 High"
+    )
+
+
+def test_campaign_review_uses_persisted_centre_address():
+    from app.provision import provision
+
+    subject = "member-" + str(uuid4())
+    with engine.begin() as db:
+        cid = str(provision(db, "Birch", "A", subject, 10, "UTC"))
+    headers = auth(subject)
+    profile = dict(
+        country="GB",
+        currency="GBP",
+        city="London",
+        street="1 Birch Way",
+        zone="Europe/London",
+        language="en",
+        units="mi",
+        radius=3,
+    )
+    assert (
+        client.post(
+            "/api/v1/business/location", headers=headers, json=profile
+        ).status_code
+        == 200
+    )
+    campaign = client.post(
+        "/api/v1/campaigns",
+        headers=headers,
+        json=dict(
+            centre=cid,
+            name="Tours",
+            status="Paused",
+            spend=0,
+            budget=300,
+            starts_on="2032-01-01",
+            ends_on="2032-02-01",
+        ),
+    ).json()
+    path = "/api/v1/campaign-review/" + cid + "/" + campaign["id"]
+    version = client.get(path, headers=headers).json()["version"]
+    brief = dict(
+        objective="Tours",
+        target=5,
+        audience="Families",
+        location="Custom audience",
+        creatives=[
+            dict(
+                headline="Visit", copy="Join us", cta="Book", url="https://example.org"
+            )
+        ],
+    )
+    assert (
+        client.post(
+            path,
+            headers=headers,
+            json=dict(action="Save revision", version=version, brief=brief),
+        ).status_code
+        == 200
+    )
+    saved = client.get(path, headers=headers).json()
+    assert saved["brief"]["target_profile"]["street"] == "1 Birch Way"
+    assert client.get(path, headers=auth("admin")).status_code in (403, 404)
+    assert (
+        client.post(
+            "/api/v1/business/location", headers=headers, json={**profile, "radius": 8}
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            path,
+            headers=headers,
+            json=dict(action="Internal review", version=saved["version"]),
+        ).status_code
+        == 409
+    )

@@ -715,3 +715,21 @@ def platform(identity=Depends(identify)):
                 "select kind,count(*) organisations from organisations group by kind",
             )
         ]
+
+
+def mount_intake():
+    from .intake import router
+
+    app.include_router(router)
+
+
+mount_intake()
+
+
+def mount_setup():
+    from .setup import router
+
+    app.include_router(router)
+
+
+mount_setup()
