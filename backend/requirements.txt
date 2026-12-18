@@ -1,0 +1,16 @@
+fastapi
+uvicorn
+sqlalchemy>=2.0,<2.1
+psycopg[binary]
+alembic
+prometheus-client
+PyJWT
+email-validator
+python-dotenv
+
+pytest
+httpx
+ruff
+mypy
+cryptography
+openai-agents==0.27.0

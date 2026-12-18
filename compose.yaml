@@ -1,0 +1,49 @@
+# CareScale local demo. Keep the existing volume and database for upgrades.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: levels
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - data:/var/lib/postgresql/data
+      - ./infrastructure/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD","pg_isready","-U","postgres","-d","levels"]
+      interval: 3s
+      retries: 15
+      timeout: 3s
+  api:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db/levels
+      DEMO: "1"
+      DEMO_VAULT_PATH: /vault/demo-key
+      COPILOT_OPENAI_ENABLED: "${COPILOT_OPENAI_ENABLED:-}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      COPILOT_OPENAI_MODEL: "${COPILOT_OPENAI_MODEL:-}"
+      COPILOT_INPUT_USD_PER_MILLION: "${COPILOT_INPUT_USD_PER_MILLION:-}"
+      COPILOT_CACHED_USD_PER_MILLION: "${COPILOT_CACHED_USD_PER_MILLION:-}"
+      COPILOT_OUTPUT_USD_PER_MILLION: "${COPILOT_OUTPUT_USD_PER_MILLION:-}"
+    volumes: ["vault:/vault"]
+    ports: ["127.0.0.1:8100:8100"]
+  worker:
+    build: ./backend
+    command: ["python","-m","app.dispatch"]
+    restart: on-failure
+    depends_on: [api]
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db/levels
+      DEMO: "1"
+      DEMO_VAULT_PATH: /vault/demo-key
+    volumes: ["vault:/vault"]
+  web:
+    build: ./frontend
+    depends_on: [api]
+    ports: ["127.0.0.1:3100:3100"]
+volumes:
+  data:
+  vault:

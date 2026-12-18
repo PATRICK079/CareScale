@@ -1,0 +1,9 @@
+.env*
+!.env.example
+.venv
+.next
+node_modules
+__pycache__
+.pg*
+*.tsbuildinfo
+test-results
