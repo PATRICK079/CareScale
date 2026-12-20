@@ -1,5 +1,9 @@
 # CareScale progress
 
+## V3 review
+
+See the [screen and regression checklist](v3-acceptance.md). The role-first flow now moves from workspace choice to provider verification, profile and preferences, optional goals, then review. The workspace updates reuse the existing API and schema. Remaining verification is tracked per screen.
+
 ## V2 interface
 
 [Implementation and release notes](redesign.md) cover the public site, account setup, demo intake, workspace changes and centre-based advertising briefs. Apply migrations through 028. Live provider validation remains pending.

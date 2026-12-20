@@ -144,7 +144,7 @@ body {
   margin-right: auto;
 }
 .site .cta,
-.site button:not(.cl-rootBox *),
+.site :where(button:not(.cl-rootBox *)),
 .cs-auth button {
   background: var(--forest);
   color: white;
@@ -479,18 +479,22 @@ body {
     display: none;
   }
 }
-.steps button {
+.site .steps button.registration-step {
+  display: flex;
+  padding: 10px 0;
+  margin: 0;
+  font-size: 14px;
   width: 100%;
-  margin: 8px 0;
   justify-content: start !important;
   border: none !important;
   opacity: 1;
 }
-.steps button[aria-current] {
-  background: var(--mint);
+.site .steps button.registration-step[aria-current] {
+  background: white;
+  color: var(--forest);
 }
 @media (max-width: 750px) {
-  .steps button,
+  .site .steps button.registration-step,
   .steps h3 {
     display: none;
   }
@@ -800,4 +804,261 @@ body {
 }
 .site .check a {
   text-decoration: underline;
+}
+.site .registration {
+  width: min(940px, 100%);
+  gap: 44px;
+  margin-top: clamp(28px, 6vw, 88px);
+  grid-template-columns: 240px minmax(0, 1fr);
+}
+.registration .cs-panel {
+  padding: clamp(20px, 3vw, 40px);
+  border-radius: 18px;
+  box-shadow: 0 10px 42px #103f3508;
+}
+.registration .steps h3 {
+  font-size: 22px;
+}
+.registration-step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  color: #52685e;
+  font-weight: 550;
+}
+.registration-step span {
+  border: 1px solid var(--edge);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 13px;
+}
+.registration-step[aria-current] {
+  color: var(--forest);
+  font-weight: 700;
+}
+.registration-step[aria-current] span {
+  background: var(--forest);
+  color: white;
+}
+.registration .steps p:last-child {
+  font-size: 13px;
+}
+.registration progress {
+  appearance: none;
+  display: block;
+  height: 5px;
+  border: 0;
+  border-radius: 5px;
+  overflow: hidden;
+  background: #e1ebe5;
+}
+.registration progress::-webkit-progress-bar {
+  background: #e1ebe5;
+}
+.registration progress::-webkit-progress-value {
+  background: #197855;
+}
+.role-cards {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.site .role-cards label.role-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 50px minmax(0, 1fr) 22px;
+  gap: 16px;
+  align-items: center;
+  cursor: pointer;
+  padding: 24px 20px;
+  border: 1px solid #cddbd3;
+  border-radius: 14px;
+  color: var(--copy);
+  line-height: 1.4;
+}
+.site .role-cards .role-card input[type="radio"] {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+  margin: 0;
+}
+.role-card strong {
+  font-size: 17px;
+  letter-spacing: -0.025em;
+}
+.role-info {
+  display: block;
+  margin-top: 5px;
+  font-size: 14px;
+  font-weight: 400;
+  color: #50685d;
+}
+.role-icon,
+.role-check {
+  display: grid;
+  place-items: center;
+}
+.role-icon {
+  background: var(--mint);
+  color: var(--forest);
+  height: 50px;
+  border-radius: 12px;
+}
+.role-check {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid #95ada1;
+}
+.site .role-card:hover {
+  border-color: var(--hover);
+}
+.site .role-card:has(:checked) {
+  background: #f0f9f3;
+  color: var(--forest);
+  border-color: var(--forest);
+  box-shadow: inset 0 0 0 1px var(--forest);
+}
+.role-card:has(:checked) :is(.role-icon, .role-check) {
+  background: var(--forest);
+  color: white;
+  border-color: var(--forest);
+}
+.role-card:has(:focus-visible) {
+  outline: 3px solid #10b981;
+  outline-offset: 3px;
+}
+.registration form > button {
+  min-height: 46px;
+  font-size: 15px;
+}
+.returning {
+  text-align: center;
+  margin-top: 20px;
+  color: var(--secondary);
+}
+.returning a,
+.role-summary a {
+  color: var(--hover);
+  font-weight: 700;
+}
+@media (max-width: 750px) {
+  .site .registration {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    margin: 20px auto 42px;
+  }
+  .registration-step {
+    display: none;
+  }
+  .registration .steps h3 {
+    display: block;
+    font-size: 18px;
+    margin: 0;
+  }
+  .registration .steps p {
+    font-size: 13px;
+  }
+  .site .role-cards label.role-card {
+    grid-template-columns: 38px minmax(0, 1fr) 18px;
+    padding: 17px 12px;
+    gap: 10px;
+  }
+  .role-card strong {
+    font-size: 15px;
+  }
+  .role-info {
+    font-size: 13px;
+  }
+  .role-icon {
+    height: 38px;
+  }
+  .role-check {
+    width: 18px;
+    height: 18px;
+  }
+}
+.cs-combo {
+  position: relative;
+  min-width: 0;
+}
+.cs-combo > label {
+  margin-bottom: 6px;
+}
+.cs-combo:after {
+  content: "";
+  position: absolute;
+  right: 16px;
+  bottom: 20px;
+  width: 8px;
+  height: 8px;
+  border: solid var(--hover);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.site .cs-combo input {
+  padding-right: 32px;
+}
+.cs-options {
+  position: absolute;
+  background: white;
+  border: 1px solid #cddbd3;
+  box-shadow: 0 10px 28px #103f3520;
+  border-radius: 10px;
+  padding: 5px;
+  max-height: min(240px, 36vh);
+  inset: calc(100% + 4px) 0 auto;
+  overflow: auto;
+  z-index: 5;
+}
+.cs-options > div {
+  cursor: pointer;
+  padding: 10px;
+  border-radius: 6px;
+}
+.cs-options > div:is([data-active="true"], :hover) {
+  background: var(--mint);
+}
+.cs-options > div[aria-selected="true"] {
+  font-weight: 700;
+}
+.registration .profile-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.registration .profile-fields > .wide {
+  grid-column: 1/-1;
+}
+.registration .profile-fields label {
+  align-content: start;
+}
+.registration .profile-fields input,
+.registration .profile-fields select {
+  font-size: 16px;
+  min-height: 46px;
+}
+@media (max-width: 600px) {
+  .registration .profile-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.site nav details summary {
+  display: flex;
+  align-items: center;
+  list-style: none;
+}
+.site nav summary::-webkit-details-marker {
+  display: none;
 }

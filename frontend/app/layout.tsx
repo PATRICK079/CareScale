@@ -1,5 +1,6 @@
 import "./style.css";
 import "./v2.css";
+import "./v3.css";
 import { ClerkProvider } from "@clerk/nextjs";
 const title = "CareScale | Helping childcare businesses grow.";
 const description =

@@ -23,6 +23,7 @@ export type TeamData = {
 export type DocumentRow = {
   id: string;
   filename: string;
+  uploader: string;
   task: string | null;
   centre: string;
   size: number;
@@ -68,42 +69,59 @@ export function Team({
             Invite member
           </button>
         </header>
-        {members.map((m) => (
-          <div className="op-row" key={m.id}>
-            <div>
-              <strong>{m.name}</strong>
-              <p>
-                {label(m.centre)} ·{" "}
-                {m.role === "agent" ? "Agency staff" : m.role}
-              </p>
-            </div>
-            <small className={m.disabled ? "late" : ""}>
-              {m.disabled ? "Suspended" : "Active"}
-            </small>
-            {(admin || m.role === "staff") && m.id !== d.user_id && (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (
-                    confirm(
-                      (m.disabled ? "Restore" : "Suspend") +
-                        " access for " +
-                        m.name +
-                        "?",
-                    )
-                  )
-                    save(e, "team/" + m.id + "/access", {
-                      disabled: !m.disabled,
-                    });
-                }}
-              >
-                <button className="light" disabled={busy}>
-                  {m.disabled ? "Restore access" : "Suspend"}
-                </button>
-              </form>
-            )}
-          </div>
-        ))}
+        <div className="overflow-auto">
+          <table>
+            <thead>
+              <tr>
+                {["Member", "Workspace", "Role", "Status", "Access"].map(
+                  (k) => (
+                    <th key={k}>{k}</th>
+                  ),
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {members.map((m) => (
+                <tr key={m.id}>
+                  <td>
+                    <strong>{m.name}</strong>
+                  </td>
+                  <td>{label(m.centre)}</td>
+                  <td>{m.role === "agent" ? "Agency staff" : m.role}</td>
+                  <td>
+                    <small className={m.disabled ? "late" : "v3-pill"}>
+                      {m.disabled ? "Suspended" : "Active"}
+                    </small>
+                  </td>
+                  <td>
+                    {(admin || m.role === "staff") && m.id !== d.user_id && (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (
+                            confirm(
+                              (m.disabled ? "Restore" : "Suspend") +
+                                " access for " +
+                                m.name +
+                                "?",
+                            )
+                          )
+                            save(e, "team/" + m.id + "/access", {
+                              disabled: !m.disabled,
+                            });
+                        }}
+                      >
+                        <button className="light" disabled={busy}>
+                          {m.disabled ? "Restore access" : "Suspend"}
+                        </button>
+                      </form>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         {!members.length && <p>No matching members.</p>}
       </section>
       <section>
@@ -414,20 +432,46 @@ export function Documents({
             onChange={(e) => find(e.target.value)}
           />
         </header>
-        {files.map((f) => (
-          <div key={f.id} className="op-row">
-            <div>
-              <strong>{d.centres.find((c) => c.id === f.centre)?.name}</strong>
-              <p>
-                {d.tasks.find((t) => t.id === f.task)?.title ||
-                  "Shared document"}{" "}
-                · {Math.ceil(f.size / 1024)} KB ·{" "}
-                {new Date(f.created).toLocaleDateString()}
-              </p>
-            </div>
-            <DownloadFile file={f} token={token} />
-          </div>
-        ))}
+        <div className="overflow-auto">
+          <table>
+            <thead>
+              <tr>
+                {[
+                  "Document",
+                  "Centre",
+                  "Category / task",
+                  "Size",
+                  "Uploaded by",
+                  "Uploaded",
+                ].map((k) => (
+                  <th key={k}>{k}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {files.map((f) => (
+                <tr key={f.id}>
+                  <td>
+                    <DownloadFile file={f} token={token} />
+                  </td>
+                  <td>{d.centres.find((c) => c.id === f.centre)?.name}</td>
+                  <td>
+                    {d.tasks.find((t) => t.id === f.task)?.title ||
+                      "Shared document"}
+                  </td>
+                  <td>{Math.ceil(f.size / 1024)} KB</td>
+                  <td>
+                    {f.uploader === d.user_id
+                      ? "You"
+                      : d.roster.find((m) => m.id === f.uploader)?.name ||
+                        "Workspace member"}
+                  </td>
+                  <td>{new Date(f.created).toLocaleDateString()}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         {!files.length && <p>No matching files.</p>}
       </section>
     </>

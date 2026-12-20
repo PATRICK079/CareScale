@@ -11,7 +11,7 @@ from sqlalchemy import text
 
 from . import membership
 from .campaign_review import access, event, get_campaign
-from .growth import Note, Payload, centre
+from .growth import Note, Payload, canonical_ages, centre
 from .main import Name, engine, query, require, session
 
 router = APIRouter(prefix="/api/v1", tags=["Landing pages"])
@@ -52,6 +52,7 @@ class Inquiry(Payload):
     email: EmailStr
     phone: str | None = Field(default=None, pattern=r"^\+?[0-9 ()-]{7,25}$")
     program: Name | None = None
+    age_range: Name | None = None
     desired: date | None = None
     contact: bool
     website: str = Field(default="", max_length=0)
@@ -62,6 +63,11 @@ class Inquiry(Payload):
         if value and sum(c.isdigit() for c in value) < 7:
             raise ValueError("Invalid number")
         return value
+
+    @field_validator("age_range")
+    @classmethod
+    def ages(cls, value):
+        return canonical_ages(value)
 
 
 def permitted(plan):
@@ -257,8 +263,8 @@ def capture(token: UUID, data: Inquiry):
             raise HTTPException(429, "Please try again shortly")
         email = data.email.lower()
         lid = db.scalar(
-            text("""insert into leads(agency,centre,campaign,name,email,phone,program,desired,stage,source)
-          values(:a,:c,:k,:n,:e,:p,:program,:desired,'New lead','Campaign landing page')
+            text("""insert into leads(agency,centre,campaign,name,email,phone,program,age_range,desired,stage,source)
+          values(:a,:c,:k,:n,:e,:p,:program,:ages,:desired,'New lead','Campaign landing page')
           on conflict(centre,email) do nothing returning id"""),
             dict(
                 a=row.agency,
@@ -268,6 +274,7 @@ def capture(token: UUID, data: Inquiry):
                 e=email,
                 p=data.phone,
                 program=data.program,
+                ages=data.age_range,
                 desired=data.desired,
             ),
         )
@@ -305,6 +312,8 @@ def capture(token: UUID, data: Inquiry):
                 note += " · Phone " + data.phone
         if data.program:
             note += " · " + data.program
+        if data.age_range:
+            note += " · Ages " + data.age_range
         if data.desired:
             note += " · Start " + str(data.desired)
         query(

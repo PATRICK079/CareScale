@@ -301,143 +301,148 @@ export default function Applications({
     "Closed",
   ];
   return (
-    <section>
-      <h2>
-        <ClipboardList /> Parent applications
-      </h2>
-      <p>
-        Private links last seven days. Share them directly with verified
-        parents. No email or SMS is sent.
-      </p>
-      {available.length > 0 ? (
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const l = byId.get(
-              String(new FormData(e.currentTarget).get("lead")),
-            );
-            if (!l) return;
-            const previous = existing.get(l.id);
-            if (
-              previous &&
-              !confirm(
-                "Starting a new application clears the previous closed application. Continue?",
+    <div className="v3-split">
+      <section>
+        <h2>
+          <ClipboardList /> Parent applications
+        </h2>
+        <p>
+          Private links last seven days. Share them directly with verified
+          parents. No email or SMS is sent.
+        </p>
+        {available.length > 0 ? (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const l = byId.get(
+                String(new FormData(e.currentTarget).get("lead")),
+              );
+              if (!l) return;
+              const previous = existing.get(l.id);
+              if (
+                previous &&
+                !confirm(
+                  "Starting a new application clears the previous closed application. Continue?",
+                )
               )
-            )
-              return;
-            lock(true);
-            warn("");
-            setCopied(false);
-            setInvite(undefined);
-            try {
-              const r = (await api("applications/" + l.centre + "/" + l.id, {
-                action: "Invite",
-                version: previous?.version || 0,
-              })) as { token: string };
-              setInvite({
-                id: l.id,
-                version: (previous?.version || 0) + 1,
-                url: window.location.origin + "/enroll#" + r.token,
-              });
-              find("");
-              filter("");
-              await cache.invalidateQueries({ queryKey: ["operations"] });
-            } catch (e) {
-              warn((e as Error).message);
-            } finally {
-              lock(false);
-            }
-          }}
-        >
-          <label>
-            Open parent lead
-            <select name="lead" required disabled={busy}>
-              <option value="">Choose parent</option>
-              {available.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {name(l.centre)} · {l.name} · {l.email}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button disabled={busy}>Create invitation</button>
-        </form>
-      ) : (
-        <p>No additional open parent leads to invite.</p>
-      )}
-      {error && <p role="alert">{error}</p>}
-      {invite &&
-        existing.get(invite.id)?.active &&
-        existing.get(invite.id)?.version === invite.version && (
-          <div className="portalFeedback">
-            <b>
-              Private link for {byId.get(invite.id)?.name} · Copy before leaving
-              this page
-            </b>
-            <p>
-              Anyone with this link can access the application. Verify the
-              recipient before sharing.
-            </p>
-            <div className="reviewButtons">
-              <input
-                aria-label="Private portal link"
-                value={invite.url}
-                readOnly
-                onFocus={(e) => e.target.select()}
-              />
-              <button
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(invite.url);
-                    warn("");
-                    setCopied(true);
-                  } catch {
-                    warn("Select the URL to copy manually.");
-                  }
-                }}
-              >
-                Copy private link
-              </button>
-              <button className="light" onClick={() => setInvite(undefined)}>
-                Hide
-              </button>
-              <span role="status">{copied ? "Link copied" : ""}</span>
-            </div>
-          </div>
+                return;
+              lock(true);
+              warn("");
+              setCopied(false);
+              setInvite(undefined);
+              try {
+                const r = (await api("applications/" + l.centre + "/" + l.id, {
+                  action: "Invite",
+                  version: previous?.version || 0,
+                })) as { token: string };
+                setInvite({
+                  id: l.id,
+                  version: (previous?.version || 0) + 1,
+                  url: window.location.origin + "/enroll#" + r.token,
+                });
+                find("");
+                filter("");
+                await cache.invalidateQueries({ queryKey: ["operations"] });
+              } catch (e) {
+                warn((e as Error).message);
+              } finally {
+                lock(false);
+              }
+            }}
+          >
+            <label>
+              Open parent lead
+              <select name="lead" required disabled={busy}>
+                <option value="">Choose parent</option>
+                {available.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {name(l.centre)} · {l.name} · {l.email}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button disabled={busy}>Create invitation</button>
+          </form>
+        ) : (
+          <p>No additional open parent leads to invite.</p>
         )}
-      <div className="reviewButtons">
-        <input
-          type="search"
-          aria-label="Find application"
-          placeholder="Search parent or centre"
-          value={search}
-          onChange={(e) => find(e.target.value)}
-        />
-        <select
-          aria-label="Application status"
-          value={stage}
-          onChange={(e) => filter(e.target.value)}
-        >
-          <option value="">All applications · {data.items.length}</option>
-          {states.map((s) => (
-            <option key={s} value={s}>
-              {s} · {data.items.filter((a) => a.state === s).length}
-            </option>
-          ))}
-        </select>
-      </div>
-      {!rows.length && <p>No matching applications.</p>}
-      {rows.map((a) => (
-        <div key={a.lead}>
-          <small>{name(a.centre)}</small>
-          <Review
-            a={a}
-            l={byId.get(a.lead)!}
-            api={api}
-            focus={a.lead === initialLead}
+        {error && <p role="alert">{error}</p>}
+        {invite &&
+          existing.get(invite.id)?.active &&
+          existing.get(invite.id)?.version === invite.version && (
+            <div className="portalFeedback">
+              <b>
+                Private link for {byId.get(invite.id)?.name} · Copy before
+                leaving this page
+              </b>
+              <p>
+                Anyone with this link can access the application. Verify the
+                recipient before sharing.
+              </p>
+              <div className="reviewButtons">
+                <input
+                  aria-label="Private portal link"
+                  value={invite.url}
+                  readOnly
+                  onFocus={(e) => e.target.select()}
+                />
+                <button
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(invite.url);
+                      warn("");
+                      setCopied(true);
+                    } catch {
+                      warn("Select the URL to copy manually.");
+                    }
+                  }}
+                >
+                  Copy private link
+                </button>
+                <button className="light" onClick={() => setInvite(undefined)}>
+                  Hide
+                </button>
+                <span role="status">{copied ? "Link copied" : ""}</span>
+              </div>
+            </div>
+          )}
+      </section>
+      <section>
+        <h2>Review applications · {rows.length}</h2>
+        <div className="reviewButtons">
+          <input
+            type="search"
+            aria-label="Find application"
+            placeholder="Search parent or centre"
+            value={search}
+            onChange={(e) => find(e.target.value)}
           />
+          <select
+            aria-label="Application status"
+            value={stage}
+            onChange={(e) => filter(e.target.value)}
+          >
+            <option value="">All applications · {data.items.length}</option>
+            {states.map((s) => (
+              <option key={s} value={s}>
+                {s} · {data.items.filter((a) => a.state === s).length}
+              </option>
+            ))}
+          </select>
         </div>
-      ))}
-    </section>
+        {!rows.length && <p>No matching applications.</p>}
+        {rows.map((a) => (
+          <div key={a.lead}>
+            <small>{name(a.centre)}</small>
+            <Review
+              a={a}
+              l={byId.get(a.lead)!}
+              api={api}
+              focus={a.lead === initialLead}
+            />
+          </div>
+        ))}
+      </section>
+    </div>
   );
 }

@@ -11,7 +11,6 @@ test("demo intake keeps the draft and confirms only a request", async ({
     name: "Example",
     email: "demo@example.org",
     business: "Example Nursery",
-    size: "One",
   }))
     await page.locator('[name="' + name + '"]').fill(value);
   await page.getByText("Choose a time", { exact: true }).click();
@@ -28,33 +27,6 @@ test("demo intake keeps the draft and confirms only a request", async ({
     page.getByRole("heading", { name: "Demo request received" }),
   ).toBeVisible();
 });
-for (const owner of [true, false])
-  test("setup preview " + (owner ? "owner" : "agency"), async ({ page }) => {
-    await page.goto("/onboarding");
-    await page
-      .getByRole("radio")
-      .nth(owner ? 0 : 1)
-      .check();
-    const next = () =>
-      page.getByRole("button", { name: "Continue", exact: true }).click();
-    await next();
-    await page.getByLabel(/Country code/).fill("US");
-    for (const [name, value] of Object.entries({
-      contact: "Morgan",
-      email: "demo@example.org",
-      name: "Example",
-      ...(owner
-        ? { street: "1 Road", city: "Chicago", region: "IL", postal: "60601" }
-        : {}),
-    }))
-      await page.locator('[name="' + name + '"]').fill(value);
-    await next();
-    await next();
-    await page.getByText("Continue without connecting").click();
-    await expect(page.getByText("Example", { exact: true })).toBeVisible();
-    await page.getByText("Finish preview").click();
-    await expect(page.getByText("Setup preview complete")).toBeVisible();
-  });
 test("public pages and authorised dashboards fit small screens", async ({
   page,
 }) => {

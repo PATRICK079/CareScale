@@ -1,3 +1,4 @@
+import { Phone } from "./onboarding/controls";
 import { DraftReview } from "./copilot";
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -291,6 +292,7 @@ function Board({
         ["admin", "owner"].includes(d.role) && (
           <Preferences
             key={cid}
+            country={centre(cid)?.location.country}
             config={info.settings[cid]}
             label={centre(cid)?.name + " · " + centre(cid)?.zone}
             save={(body) => save("inbox/settings/" + cid, body)}
@@ -354,7 +356,12 @@ function Board({
                   warn("");
                 }}
               >
-                <strong>{l.name}</strong>
+                <strong>
+                  <i aria-hidden className="v3-avatar">
+                    {l.name.slice(0, 1)}
+                  </i>
+                  {l.name}
+                </strong>
                 {!!t.unread && <small>{t.unread} unread</small>}
                 <span>{centre(l.centre)?.name}</span>
                 <span>{last?.body || "Start a conversation"}</span>
@@ -442,6 +449,7 @@ function ThreadView({
     cid = t.centre;
   const action = (action: string, extra: object = {}) =>
     save("inbox/thread", { ...ref, action, ...extra });
+  const [details, showDetails] = useState(false);
   const [mode, set] = useState(info.demo ? "Reply" : "Internal note"),
     [channel, via] = useState(l.phone ? "SMS" : "Email"),
     [text, write] = useState(""),
@@ -514,13 +522,19 @@ function ThreadView({
   const tasks = info.tasks.filter((a) => a.lead === l.id);
   return (
     <>
-      <section className="talk">
+      <section className="talk" data-details={details}>
         <div className="msgbar">
           <button className="light mobileback" onClick={reset}>
             <ArrowLeft />
             Inbox
           </button>
           <h2>{l.name}</h2>
+          <button
+            className="light mobileback"
+            onClick={() => showDetails(true)}
+          >
+            View details
+          </button>
           <small>
             {t.manual
               ? "Human takeover"
@@ -703,11 +717,20 @@ function ThreadView({
         )}
         {error && <span className="failed">{error}</span>}
       </section>
-      <section className="parentinfo">
+      <section className="parentinfo" data-details={details}>
+        <button className="light mobileback" onClick={() => showDetails(false)}>
+          <ArrowLeft />
+          Back to conversation
+        </button>
         <h2>
           <UserRound /> Parent details
         </h2>
-        <strong>{l.name}</strong>
+        <strong>
+          <i aria-hidden className="v3-avatar">
+            {l.name.slice(0, 1)}
+          </i>
+          {l.name}
+        </strong>
         <p>
           {l.email}
           <br />
@@ -908,12 +931,14 @@ function ThreadView({
   );
 }
 export function Preferences({
+  country,
   config,
   label,
   busy,
   save,
   estimate,
 }: {
+  country?: string;
   config: Settings;
   label: string;
   busy: boolean;
@@ -935,8 +960,12 @@ export function Preferences({
           );
         }}
       >
+        <Phone
+          label="Business phone"
+          country={country}
+          initial={String(config.phone || "")}
+        />
         {Object.entries({
-          phone: "Business phone (+country code)",
           sender: "Sender name",
           email: "Sender email",
           signature: "Signature",

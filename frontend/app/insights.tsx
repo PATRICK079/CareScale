@@ -195,18 +195,34 @@ export function Insights({
                 </BarChart>
               </ResponsiveContainer>
             </div>
-            {rows.map((r) => (
-              <div key={r.id} className="op-row">
-                <div>
-                  <strong>{r.name}</strong>
-                  <p>
-                    {r.conversions} of {r.inquiries} enrolled · Expected monthly
-                    revenue {r.monthly_revenue}
-                  </p>
-                </div>
-                <small>{r.rate == null ? "No inquiries" : r.rate + "%"}</small>
-              </div>
-            ))}
+            <div className="overflow-auto">
+              <table>
+                <thead>
+                  <tr>
+                    {[
+                      "Group",
+                      "Inquiries",
+                      "Enrolled",
+                      "Conversion",
+                      "Expected monthly revenue",
+                    ].map((col) => (
+                      <th key={col}>{col}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.id}>
+                      <td>{r.name}</td>
+                      <td>{r.inquiries}</td>
+                      <td>{r.conversions}</td>
+                      <td>{r.rate == null ? "—" : r.rate + "%"}</td>
+                      <td>{r.monthly_revenue}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>{" "}
           </>
         ) : (
           <p>No inquiries for these dates.</p>

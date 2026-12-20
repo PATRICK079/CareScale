@@ -295,7 +295,8 @@ export function Frame({
     function shortcut(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        if (!document.querySelector(".overlay")) show("Search");
+        document.querySelector<HTMLDialogElement>(".v3-side[open]")?.close();
+        if (!document.querySelector(".overlay,dialog[open]")) show("Search");
       }
     }
     window.addEventListener("keydown", shortcut);
@@ -304,7 +305,12 @@ export function Frame({
   const matches = (s: string) => s.toLowerCase().includes(query.toLowerCase());
   const notifications = d.inbox.filter(
     (n) =>
-      !category || (category === "Unread" ? !n.seen : n.category === category),
+      !category ||
+      (category === "Unread"
+        ? !n.seen
+        : category === "Read"
+          ? n.seen
+          : n.category === category),
   );
   const results = [
     ...links.map(([label, , key]) => ({ label, go: () => jump(key!) })),
@@ -386,6 +392,14 @@ export function Frame({
             Manage templates
           </button>
         )}
+        <div className="v3-account">
+          <i className="v3-avatar">{me.name.slice(0, 1)}</i>
+          <div>
+            <b>{me.name}</b>
+            <br />
+            {role}
+          </div>
+        </div>
       </aside>
       <div className="stage">
         <div className="bar">
@@ -582,7 +596,7 @@ export function Frame({
                   onChange={(e) => filter(e.target.value)}
                 >
                   <option value="">All activity</option>
-                  {["Unread", ...categories].map((c) => (
+                  {["Unread", "Read", ...categories].map((c) => (
                     <option key={c}>{c}</option>
                   ))}
                 </select>

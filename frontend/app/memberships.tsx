@@ -150,12 +150,14 @@ export function Memberships({ d, selected, busy, save }: Props) {
         <p>Paid or trial period ends · {format(m.paid_until)}</p>
         {m.access_until && <p>Access ends · {format(m.access_until)}</p>}
         <h2>Plan access</h2>
-        {Object.entries(features).map(([key, label]) => (
-          <div key={key} className="feature">
-            {m.enabled.includes(key) ? <Check /> : <Lock />}
-            {label}
-          </div>
-        ))}
+        <div className="feature-list">
+          {Object.entries(features).map(([key, label]) => (
+            <div key={key} className="feature">
+              {m.enabled.includes(key) ? <Check /> : <Lock />}
+              {label}
+            </div>
+          ))}
+        </div>
         <h2>Agency services</h2>
         <p>
           {m.agreement.map((k) => services[k]).join(", ") ||

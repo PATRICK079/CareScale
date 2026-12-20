@@ -1,7 +1,14 @@
 "use client";
+import { Numbers, Sheet, Modal } from "./surfaces";
+
 import { Marketing, brand } from "./marketing";
 import { Auth, AccessFrame } from "./auth";
-import { Locations, LocationContext, type Business } from "./locations";
+import {
+  NewCentreProfile,
+  Locations,
+  LocationContext,
+  type Business,
+} from "./locations";
 import Overview from "./overview";
 import Priorities from "./priorities";
 import {
@@ -269,6 +276,25 @@ function Board({ token, change, logout, location, selectLocation }: Scope) {
       !window.confirm("Replace the saved checklist for future assignments?")
     )
       return;
+    if (route === "centres" && body.country) {
+      const profile: Record<string, unknown> = { language: "en" };
+      for (const k of [
+        "phone",
+        "zone",
+        "program",
+        "country",
+        "street",
+        "city",
+        "region",
+        "postal",
+        "currency",
+        "units",
+      ]) {
+        profile[k] = body[k] || null;
+        delete body[k];
+      }
+      body.profile = profile;
+    }
     if (route === "business/location") {
       for (const day of ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"])
         delete body[day];
@@ -694,7 +720,7 @@ function Board({ token, change, logout, location, selectLocation }: Scope) {
         />
         {view === "Overview" && (
           <section className="cards">
-            {cards.map(([label, value, Icon]) => (
+            {cards.slice(0, 4).map(([label, value, Icon]) => (
               <article key={label}>
                 <Icon />
                 <p>{label}</p>
@@ -704,7 +730,27 @@ function Board({ token, change, logout, location, selectLocation }: Scope) {
           </section>
         )}
         {view === "Overview" && (
-          <Overview d={d} api={api} cid={current?.id} navigate={navigate} />
+          <>
+            <div className="v3-strip">
+              {cards.slice(4).map(([label, value]) => (
+                <span key={label}>
+                  {label} <b>{value}</b>
+                </span>
+              ))}
+              <span>
+                {reviewer
+                  ? "Check evidence submitted by your centres"
+                  : "See assignments and approaching deadlines"}
+              </span>
+              <button
+                className="light"
+                onClick={() => navigate("Action plans", current?.id || "")}
+              >
+                {reviewer ? "Review tasks" : "View my tasks"} · {list.length}
+              </button>
+            </div>
+            <Overview d={d} api={api} cid={current?.id} navigate={navigate} />
+          </>
         )}
         {view === "Overview" && (
           <Priorities
@@ -714,6 +760,16 @@ function Board({ token, change, logout, location, selectLocation }: Scope) {
             api={api}
             selected={current?.id || ""}
             open={(cid, id) => navigate("Parent Leads", cid, id)}
+          />
+        )}
+        {view === "Centres" && admin && !current && (
+          <Numbers
+            items={[
+              ["Client centres", rows.length],
+              ["Enrolled", sum("enrolled")],
+              ["Open places", sum("capacity") - sum("enrolled")],
+              ["Overdue tasks", overdue],
+            ]}
           />
         )}
         {admin && !current && ["Overview", "Centres"].includes(view) && (
@@ -893,27 +949,64 @@ function Board({ token, change, logout, location, selectLocation }: Scope) {
                   </div>
                 )}
               </header>
+              {view !== "Overview" && (
+                <Numbers
+                  items={[
+                    ["Matching tasks", list.length],
+                    ["Completed", done(list)],
+                    [
+                      "Awaiting review",
+                      list.filter((t) => t.status === "Review").length,
+                    ],
+                    ["Overdue", list.filter((t) => t.overdue).length],
+                  ]}
+                />
+              )}
               {!list.length && <p>No matching tasks.</p>}
               {list.map((t) => (
-                <details key={t.id} id={t.id}>
-                  <summary>
-                    <span>{t.title}</span>{" "}
-                    <small className={t.overdue ? "late" : ""}>
-                      {t.status} · {t.due}
-                    </small>
+                <Sheet
+                  error={error}
+                  key={t.id + t.status}
+                  id={t.id}
+                  title={t.title}
+                  summary={
+                    <>
+                      <span>{t.title}</span>{" "}
+                      <small className={t.overdue ? "late" : ""}>
+                        {t.status} · {t.due}
+                      </small>
+                      <p>
+                        {d.centres.find((c) => c.id === t.centre)?.name} ·{" "}
+                        {t.priority} · {t.category} ·{" "}
+                        {d.roster.find((m) => m.id === t.assignee)?.name ||
+                          "Centre team"}
+                        {t.cadence !== "Once" ? " · " + t.cadence : ""}
+                      </p>
+                    </>
+                  }
+                >
+                  <div className="v3-context">
+                    <span className="v3-pill">{t.status}</span>
+                    <h3>{d.centres.find((c) => c.id === t.centre)?.name}</h3>
                     <p>
-                      {d.centres.find((c) => c.id === t.centre)?.name} ·{" "}
-                      {t.priority} · {t.category} ·{" "}
+                      {t.priority} priority · {t.category} · {t.cadence}
+                    </p>
+                    <p className={t.overdue ? "late" : ""}>
+                      Due {t.due} ·{" "}
                       {d.roster.find((m) => m.id === t.assignee)?.name ||
                         "Centre team"}
-                      {t.cadence !== "Once" ? " · " + t.cadence : ""}
                     </p>
-                  </summary>
+                  </div>
                   {t.instructions && <p>{t.instructions}</p>}
                   {reviewer && ["Open", "Rejected"].includes(t.status) && (
                     <button
                       className="light"
                       onClick={() => {
+                        document
+                          .querySelector<HTMLDialogElement>(
+                            "dialog.v3-side[open]",
+                          )
+                          ?.close();
                         editing(t);
                         open("Edit task");
                       }}
@@ -937,6 +1030,10 @@ function Board({ token, change, logout, location, selectLocation }: Scope) {
                         token={token}
                       />
                     )}
+                  <h3>Task history</h3>
+                  {!d.events.some((e) => e.task === t.id) && (
+                    <p>No activity recorded yet.</p>
+                  )}
                   {d.events
                     .filter((e) => e.task === t.id)
                     .map((e) => (
@@ -985,213 +1082,217 @@ function Board({ token, change, logout, location, selectLocation }: Scope) {
                       </div>
                     </form>
                   )}
-                </details>
+                </Sheet>
               ))}
             </section>
           )
         )}
       </main>
       {modal && (
-        <div className="overlay">
-          <section role="dialog" aria-label={modal}>
-            <header>
-              <h2>{modal}</h2>
-              <button
-                className="light"
-                aria-label="Close"
-                onClick={() => {
-                  open("");
-                  warn("");
-                  show("");
-                }}
-              >
-                <X />
-              </button>
-            </header>
-            {error && <p role="alert">{error}</p>}
-            {(modal === "Add centre" || modal === "Edit centre") && (
-              <form
-                onSubmit={(e) =>
-                  save(e, current ? "centres/" + current.id : "centres")
-                }
-              >
-                {[
-                  "name",
-                  "owner_name",
-                  "capacity",
-                  "enrolled",
-                  "target",
-                  "tier",
-                ].map((name, i) => (
-                  <label key={name}>
-                    {
-                      [
-                        "Centre name",
-                        "Owner",
-                        "Capacity",
-                        "Enrolled",
-                        "Monthly target",
-                        "Membership tier",
-                      ][i]
-                    }
-                    {name === "tier" ? (
-                      <select
-                        required
-                        name="tier"
-                        defaultValue={current?.tier || "Standard"}
-                      >
-                        {d.memberships.plans.map((p) => (
-                          <option key={p.id}>{p.name}</option>
-                        ))}
-                      </select>
-                    ) : (
-                      <input
-                        name={name}
-                        readOnly={
-                          name === "enrolled" &&
-                          !!current &&
-                          !current.services.includes("enrollments")
-                        }
-                        defaultValue={
-                          current?.[
-                            name as
-                              | "capacity"
-                              | "enrolled"
-                              | "target"
-                              | "name"
-                              | "owner_name"
-                          ] ?? undefined
-                        }
-                        type={i >= 2 && i <= 4 ? "number" : "text"}
-                        min={i === 2 ? 1 : 0}
-                        required
-                      />
-                    )}
-                  </label>
-                ))}
-                {!current && (
-                  <select
-                    name="template"
-                    aria-label="Onboarding template"
-                    defaultValue={
-                      d.templates.find((t) => t.name === "Centre onboarding")
-                        ?.id
-                    }
-                  >
-                    {templateOptions}
-                  </select>
-                )}
-                <button disabled={busy}>
-                  {current ? "Save centre" : "Create & assign"}
-                </button>
-              </form>
-            )}
-            {modal === "Owner sign in" && (
-              <p>
-                Demo sign-in code for {current?.name} at{" "}
-                <Link href="/owner">/owner</Link>{" "}
-                <strong data-testid="owner-code">{code}</strong>
-              </p>
-            )}
-            {["New task", "Edit task"].includes(modal) && (
-              <WorkForm
-                task={edit}
-                d={d}
-                busy={busy}
-                save={save}
-                cid={current?.id || ""}
-                onboarding={view === "Onboarding"}
-              />
-            )}
-            {modal === "Templates" && (
-              <form onSubmit={(e) => save(e, "task-templates")}>
-                <p>
-                  One task per line. Saving an existing name replaces its steps
-                  for future assignments.
-                </p>
-                <select
-                  aria-label="Edit template"
-                  onChange={(e) => {
-                    const f = e.target.form!,
-                      t = d.templates.find((t) => t.id === e.target.value);
-                    (f.elements.namedItem("name") as HTMLInputElement).value =
-                      t?.name || "";
-                    (
-                      f.elements.namedItem("steps") as HTMLTextAreaElement
-                    ).value = t?.steps.join("\n") || "";
-                  }}
-                >
-                  <option value="">New template</option>
-                  {templateOptions}
-                </select>
-                <input required name="name" placeholder="Template name" />
-                <textarea
-                  rows={9}
-                  required
-                  name="steps"
-                  placeholder="Task titles"
-                />
-                <button disabled={busy}>Save template</button>
-              </form>
-            )}
-            {modal === "Assign plan" && (
-              <form onSubmit={(e) => save(e, "tasks")}>
-                <select name="template" required>
-                  {templateOptions}
-                </select>
-                {d.centres.map((c) => (
-                  <label key={c.id}>
-                    <input
-                      type="checkbox"
-                      name="centres"
-                      value={c.id}
-                      defaultChecked={current?.id === c.id}
-                    />
-                    {c.name}
-                  </label>
-                ))}
-                <button disabled={busy}>Assign tasks</button>
-              </form>
-            )}
-            {modal === "Invite" &&
-              (code ? (
-                <p>
-                  Share privately. Valid for seven days.{" "}
-                  <strong data-testid="invite-code">{code}</strong>
-                  {demo && " · Accept on /owner with the invited email."}
-                </p>
-              ) : (
-                <form onSubmit={(e) => save(e, "users/invite")}>
-                  <label>
-                    Centre
-                    <select required name="centre" defaultValue={current?.id}>
-                      {rows.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                        </option>
+        <Modal
+          title={modal}
+          close={() => {
+            open("");
+            warn("");
+            show("");
+          }}
+        >
+          <header>
+            <h2>{modal}</h2>
+            <button
+              className="light"
+              aria-label="Close"
+              onClick={() => {
+                open("");
+                warn("");
+                show("");
+              }}
+            >
+              <X />
+            </button>
+          </header>
+          {error && <p role="alert">{error}</p>}
+          {(modal === "Add centre" || modal === "Edit centre") && (
+            <form
+              onSubmit={(e) =>
+                save(e, current ? "centres/" + current.id : "centres")
+              }
+            >
+              {[
+                "name",
+                "owner_name",
+                "capacity",
+                "enrolled",
+                "target",
+                "tier",
+              ].map((name, i) => (
+                <label key={name}>
+                  {
+                    [
+                      "Centre name",
+                      "Owner",
+                      "Capacity",
+                      "Enrolled",
+                      "Monthly target",
+                      "Membership tier",
+                    ][i]
+                  }
+                  {name === "tier" ? (
+                    <select
+                      required
+                      name="tier"
+                      defaultValue={current?.tier || "Standard"}
+                    >
+                      {d.memberships.plans.map((p) => (
+                        <option key={p.id}>{p.name}</option>
                       ))}
                     </select>
-                  </label>
-                  <input
-                    type="email"
-                    required
-                    name="email"
-                    placeholder="Verified email"
-                  />
-                  <select name="role">
-                    <option>staff</option>
-                    {admin && (
-                      <>
-                        <option>owner</option>
-                        <option>agent</option>
-                      </>
-                    )}
-                  </select>
-                  <button>Create invitation code</button>
-                </form>
+                  ) : (
+                    <input
+                      name={name}
+                      readOnly={
+                        name === "enrolled" &&
+                        !!current &&
+                        !current.services.includes("enrollments")
+                      }
+                      defaultValue={
+                        current?.[
+                          name as
+                            | "capacity"
+                            | "enrolled"
+                            | "target"
+                            | "name"
+                            | "owner_name"
+                        ] ?? undefined
+                      }
+                      type={i >= 2 && i <= 4 ? "number" : "text"}
+                      min={i === 2 ? 1 : 0}
+                      required
+                    />
+                  )}
+                </label>
               ))}
-          </section>
-        </div>
+              {!current && <NewCentreProfile />}
+              {!current && (
+                <select
+                  name="template"
+                  aria-label="Onboarding template"
+                  defaultValue={
+                    d.templates.find((t) => t.name === "Centre onboarding")?.id
+                  }
+                >
+                  {templateOptions}
+                </select>
+              )}
+              <button disabled={busy}>
+                {current ? "Save centre" : "Create & assign"}
+              </button>
+            </form>
+          )}
+          {modal === "Owner sign in" && (
+            <p>
+              Demo sign-in code for {current?.name} at{" "}
+              <Link href="/owner">/owner</Link>{" "}
+              <strong data-testid="owner-code">{code}</strong>
+            </p>
+          )}
+          {["New task", "Edit task"].includes(modal) && (
+            <WorkForm
+              task={edit}
+              d={d}
+              busy={busy}
+              save={save}
+              cid={current?.id || ""}
+              onboarding={view === "Onboarding"}
+            />
+          )}
+          {modal === "Templates" && (
+            <form onSubmit={(e) => save(e, "task-templates")}>
+              <p>
+                One task per line. Saving an existing name replaces its steps
+                for future assignments.
+              </p>
+              <select
+                aria-label="Edit template"
+                onChange={(e) => {
+                  const f = e.target.form!,
+                    t = d.templates.find((t) => t.id === e.target.value);
+                  (f.elements.namedItem("name") as HTMLInputElement).value =
+                    t?.name || "";
+                  (f.elements.namedItem("steps") as HTMLTextAreaElement).value =
+                    t?.steps.join("\n") || "";
+                }}
+              >
+                <option value="">New template</option>
+                {templateOptions}
+              </select>
+              <input required name="name" placeholder="Template name" />
+              <textarea
+                rows={9}
+                required
+                name="steps"
+                placeholder="Task titles"
+              />
+              <button disabled={busy}>Save template</button>
+            </form>
+          )}
+          {modal === "Assign plan" && (
+            <form onSubmit={(e) => save(e, "tasks")}>
+              <select name="template" required>
+                {templateOptions}
+              </select>
+              {d.centres.map((c) => (
+                <label key={c.id}>
+                  <input
+                    type="checkbox"
+                    name="centres"
+                    value={c.id}
+                    defaultChecked={current?.id === c.id}
+                  />
+                  {c.name}
+                </label>
+              ))}
+              <button disabled={busy}>Assign tasks</button>
+            </form>
+          )}
+          {modal === "Invite" &&
+            (code ? (
+              <p>
+                Share privately. Valid for seven days.{" "}
+                <strong data-testid="invite-code">{code}</strong>
+                {demo && " · Accept on /owner with the invited email."}
+              </p>
+            ) : (
+              <form onSubmit={(e) => save(e, "users/invite")}>
+                <label>
+                  Centre
+                  <select required name="centre" defaultValue={current?.id}>
+                    {rows.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <input
+                  type="email"
+                  required
+                  name="email"
+                  placeholder="Verified email"
+                />
+                <select name="role">
+                  <option>staff</option>
+                  {admin && (
+                    <>
+                      <option>owner</option>
+                      <option>agent</option>
+                    </>
+                  )}
+                </select>
+                <button>Create invitation code</button>
+              </form>
+            ))}
+        </Modal>
       )}
     </Frame>
   );

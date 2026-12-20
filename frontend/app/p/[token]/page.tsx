@@ -81,6 +81,7 @@ function PublicPage({ token }: { token: string }) {
           email: f.get("email"),
           phone: f.get("phone") || null,
           program: f.get("program") || null,
+          ...(f.get("age_range") ? { age_range: f.get("age_range") } : {}),
           desired: f.get("desired") || null,
           contact: f.has("contact"),
           website: f.get("website"),

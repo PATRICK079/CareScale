@@ -62,17 +62,37 @@ export function Pages({
             filename="task-accountability"
           />
         </header>
-        {d.reports
-          .filter((r) => !selected || selected === r.id)
-          .map((r) => (
-            <article key={r.id}>
-              <strong>{r.name}</strong>
-              <p>
-                {r.completed} of {r.total} completed · {r.awaiting} awaiting
-                review · {r.overdue} overdue
-              </p>
-            </article>
-          ))}
+        <p>All tasks · Current status</p>
+        <div className="overflow-auto">
+          <table>
+            <thead>
+              <tr>
+                {[
+                  "Centre",
+                  "Total",
+                  "Completed",
+                  "Awaiting review",
+                  "Overdue",
+                ].map((col) => (
+                  <th key={col}>{col}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {d.reports
+                .filter((r) => !selected || selected === r.id)
+                .map((r) => (
+                  <tr key={r.id}>
+                    <td>{r.name}</td>
+                    <td>{r.total}</td>
+                    <td>{r.completed}</td>
+                    <td>{r.awaiting}</td>
+                    <td>{r.overdue}</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>{" "}
         {!d.reports.length && <p>No centres to report on yet.</p>}
       </section>
     ) : (
@@ -150,25 +170,35 @@ export function Pages({
     );
   if (view === "Help & Support")
     return (
-      <section>
-        <h2>Workspace guide</h2>
-        <p>
-          Press Ctrl or ⌘ and K to find a centre or task. Open the bell to
-          review updates and jump to the related record.
-        </p>
-        <h2>Growth action plans</h2>
-        <p>
-          {admin
-            ? "Create reusable checklists with Manage templates. Assign a plan to centres, then open the review queue on Overview."
-            : "Open a task to read its history. Submit written evidence or a secure link for agency review. Never share passwords."}
-        </p>
-        <button
-          className="light"
-          onClick={() => navigate("Activity", selected)}
-        >
-          View task activity
-        </button>
-      </section>
+      <div className="v3-split">
+        <section>
+          <h2>Workspace guide</h2>
+          <p>
+            Press Ctrl or ⌘ and K to find a centre or task. Open the bell to
+            review updates and jump to the related record.
+          </p>
+          <button
+            className="light"
+            onClick={() => navigate("Overview", selected)}
+          >
+            Go to overview
+          </button>
+        </section>
+        <section>
+          <h2>Growth action plans</h2>
+          <p>
+            {admin
+              ? "Create reusable checklists with Manage templates. Assign a plan to centres, then open the review queue on Overview."
+              : "Open a task to read its history. Submit written evidence or a secure link for agency review. Never share passwords."}
+          </p>
+          <button
+            className="light"
+            onClick={() => navigate("Activity", selected)}
+          >
+            View task activity
+          </button>
+        </section>
+      </div>
     );
   if (view === "Security")
     return (

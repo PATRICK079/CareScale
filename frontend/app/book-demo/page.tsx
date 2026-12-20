@@ -1,10 +1,14 @@
 "use client";
 import { useState } from "react";
 import { CalendarDays } from "lucide-react";
+import { SearchSelect, countries, friendly } from "../onboarding/options";
+import { zoneOptions, suggested } from "../onboarding/controls";
 import { Public } from "../marketing";
 import { Panel, Field, Feedback, Progress } from "../ui";
 const scheduler = process.env.NEXT_PUBLIC_DEMO_BOOKING_URL;
 export default function Page() {
+  const [zone, choose] = useState(""),
+    [country, selectCountry] = useState("");
   const [step, set] = useState(0),
     [data, store] = useState<Record<string, string>>({}),
     [error, warn] = useState(""),
@@ -54,7 +58,7 @@ export default function Page() {
               <br />
               {data.business} · {data.role} · {data.size}
               <br />
-              {data.preferred.replace("T", " ")} ({data.zone})
+              {data.preferred.replace("T", " ")} ({friendly("zone", data.zone)})
               <p>{data.notes}</p>
             </div>
           )}
@@ -116,7 +120,6 @@ export default function Page() {
                     name: "Full name",
                     email: "Work email",
                     business: "Business name",
-                    size: "Business or client size",
                   }).map(([key, label]) => (
                     <Field
                       key={key}
@@ -128,6 +131,15 @@ export default function Page() {
                       maxLength={150}
                     />
                   ))}
+                  <label>
+                    Business or client size
+                    <select required name="size" defaultValue={data.size}>
+                      <option>1</option>
+                      <option>2–5</option>
+                      <option>6–20</option>
+                      <option>21+</option>
+                    </select>
+                  </label>
                   <label>
                     What would you like to discuss? (optional)
                     <textarea
@@ -146,11 +158,31 @@ export default function Page() {
                     required
                     defaultValue={data.preferred}
                   />
-                  <Field
-                    name="zone"
+                  <SearchSelect
+                    label="Country for time zone"
+                    options={countries}
+                    value={country}
+                    optional
+                    select={(code) => {
+                      selectCountry(code);
+                      choose(suggested(code).zone);
+                    }}
+                  />
+                  <SearchSelect
                     label="Time zone"
-                    required
-                    defaultValue={
+                    options={zoneOptions(country)}
+                    value={
+                      zone ||
+                      data.zone ||
+                      Intl.DateTimeFormat().resolvedOptions().timeZone
+                    }
+                    select={choose}
+                  />
+                  <input
+                    type="hidden"
+                    name="zone"
+                    value={
+                      zone ||
                       data.zone ||
                       Intl.DateTimeFormat().resolvedOptions().timeZone
                     }

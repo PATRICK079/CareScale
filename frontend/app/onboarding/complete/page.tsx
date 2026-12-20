@@ -24,11 +24,26 @@ function Welcome() {
       {role && role !== "unknown" && (
         <>
           <h1>Your workspace is ready</h1>
-          <p>
-            {role === "admin"
-              ? "Add your first client, assign an action plan and review a draft campaign."
-              : "Confirm your business profile, add a parent lead and preview your campaign form."}
-          </p>
+          <ol className="welcome-list">
+            {(role === "admin"
+              ? [
+                  "Add or invite your first client",
+                  "Create a growth action plan",
+                  "Prepare a draft campaign",
+                  "Review available integrations",
+                ]
+              : [
+                  "Confirm your centre profile and address",
+                  "Preview your parent enquiry form",
+                  "Add a parent lead or plan a campaign",
+                ]
+            ).map((t, i) => (
+              <li key={t}>
+                <span>{i + 1}</span>
+                {t}
+              </li>
+            ))}
+          </ol>
         </>
       )}
       <Link className="cta" href="/">

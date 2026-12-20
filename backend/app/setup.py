@@ -142,6 +142,7 @@ def finish(data: Draft, subject=Depends(verified)):
                             "city",
                             "postal",
                             "phone",
+                            "program",
                             "currency",
                             "units",
                         }

@@ -206,7 +206,11 @@ test("growth isolation, delegated operation and owner enrollment", async ({
   await expect(page.getByText("No matching campaigns.")).toBeVisible();
   await expect(page.getByText(/Bright Beginnings open day/)).toHaveCount(0);
   await filter.selectOption(id);
-  await expect(page.getByText(/Acorn House open day/)).toBeVisible();
+  await expect(
+    page
+      .locator(".campaign-row > summary")
+      .getByText("Acorn House open day", { exact: true }),
+  ).toBeVisible();
 });
 
 test("membership plan changes apply to a signed-in owner", async ({
@@ -344,7 +348,9 @@ test("teammate accepts an invitation and submits recurring task evidence", async
   expect((await download).suggestedFilename()).toBe("review.pdf");
   await review.locator("textarea").fill("Accepted");
   await review.getByText("Approve", { exact: true }).click();
-  await expect(row.getByText(/2030-01-08/)).toBeVisible({ timeout: 8000 });
+  await expect(row.locator("summary").getByText(/2030-01-08/)).toBeVisible({
+    timeout: 8000,
+  });
 });
 
 test("branding, campaign returns, analytics and report downloads", async ({
@@ -504,7 +510,7 @@ test("parent inbox live SMS, manual takeover, tour and failure", async ({
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBeTruthy();
-  await owner.locator(".mobileback").click();
+  await owner.getByRole("button", { name: "Inbox", exact: true }).click();
   await expect(owner.locator(".msglist")).toBeVisible();
 });
 
@@ -640,6 +646,7 @@ test("Enrollment Copilot drafts need review and stay centre scoped", async ({
     page.getByRole("button", { name: s, exact: true }).click();
   await click("Sign in");
   await click("AI Assistant");
+  await click("Assistant settings");
   await page.getByLabel("Operating mode").selectOption("Copilot");
   await page
     .getByLabel("Pricing and fees")
@@ -709,7 +716,9 @@ test("CareScale location settings, switching and agency withdrawal", async ({
   const form = page.locator("form").filter({ hasText: "Add location" });
   await form.locator('[name="name"]').fill(other);
   await form.locator('[name="capacity"]').fill("20");
-  await form.locator('[name="zone"]').fill("Europe/London");
+  const zone = form.getByRole("combobox", { name: /^Time zone/ });
+  await zone.fill("London");
+  await zone.press("Enter");
   await click("Add location");
   await expect(page.getByText("Changes saved")).toBeVisible();
   await click("Switch Workspace");
@@ -721,19 +730,24 @@ test("CareScale location settings, switching and agency withdrawal", async ({
   await expect(
     page.getByText("Independent location", { exact: true }),
   ).toBeVisible();
-  for (const [field, value] of Object.entries({
-    country: "GB",
-    currency: "GBP",
-    city: "London",
-    language: "en-GB",
-    Mon: "07:00-17:00",
-  }))
-    await page.locator('input[name="' + field + '"]').fill(value);
+  const pickSetting = async (name: string, query: string) => {
+    const el = page.getByRole("combobox", { name });
+    await el.fill(query);
+    await el.press("Enter");
+  };
+  await pickSetting("Currency", "GBP");
+  await page.locator('input[name="language"]').fill("en-GB");
+  await click("Business address");
+  await pickSetting("Country", "United Kingdom");
+  await page.locator('input[name="city"]').fill("London");
+  await click("Operating hours");
+  await page.locator('input[name="Mon"]').fill("07:00-17:00");
   await click("Save location");
   await expect(page.getByText("Changes saved")).toBeVisible();
   await click("Switch Workspace");
   await click(name);
   await click("Settings");
+  await click("Permissions");
   page.once("dialog", (dialog) => dialog.accept());
   await click("Disconnect agency");
   await expect(
@@ -766,6 +780,7 @@ test("Independent owner grants and revokes a representative workspace", async ({
     page.getByRole("button", { name, exact: true }).click({ timeout: 8000 });
   await click("Explore independent owner demo");
   await click("Settings");
+  await click("Permissions");
   await page.getByLabel("Agency name", { exact: true }).fill(agency.agency);
   await page.getByLabel("Agency representative ID").fill(agency.user_id);
   page.once("dialog", (d) => d.accept());

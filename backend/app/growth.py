@@ -45,6 +45,26 @@ class Payload(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+AGE_BANDS = ("0–5 years", "6–10 years", "11–12 years", "13+ years")
+LEGACY_AGES = ("Infant", "Toddler", "Preschool", "School age")
+
+
+def canonical_ages(value: str | None) -> str | None:
+    """Accept stored application labels or the shared non-overlapping age bands."""
+    if value is None:
+        return None
+    if value in LEGACY_AGES or value == "Not sure":
+        return value
+    parts = [part.strip() for part in value.split("|")]
+    if (
+        not parts
+        or any(part not in AGE_BANDS for part in parts)
+        or len(set(parts)) != len(parts)
+    ):
+        raise ValueError("Choose a listed age group")
+    return " | ".join(part for part in AGE_BANDS if part in parts)
+
+
 class Access(Payload):
     services: list[Service]
     zone: Name

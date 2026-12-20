@@ -258,6 +258,7 @@ export default function Knowledge({
           {visible.map((e) => (
             <article key={e.id}>
               <small>
+                <span className="v3-pill">{e.answer ? "FAQ" : "File"}</span>{" "}
                 {e.state} ·{" "}
                 {e.author === user ? "Your submission" : "Another manager"} ·{" "}
                 {new Date(e.created).toLocaleDateString()}

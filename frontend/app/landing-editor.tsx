@@ -1,3 +1,5 @@
+import { Programmes, bands } from "./onboarding/controls";
+import { Switcher } from "./surfaces";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { LandingView, type PageCopy } from "./landing-view";
@@ -49,6 +51,7 @@ export function LandingEditor(props: Props) {
   );
 }
 function Editor({ cid, id, d, manage, api }: Props) {
+  const [size, resize] = useState("Desktop");
   const cache = useQueryClient(),
     path = "landing/" + cid + "/" + id;
   const q = useQuery({
@@ -184,130 +187,178 @@ function Editor({ cid, id, d, manage, api }: Props) {
           the campaign before publishing.
         </p>
       )}
-      {draft && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void change("Save");
-          }}
-        >
-          <fieldset disabled={busy}>
-            <legend>Page content</legend>
-            {(
-              [
-                "headline",
-                "location",
-                "introduction",
-                "button",
-                "thanks",
-              ] as const
-            ).map((k) => (
-              <label key={k}>
-                {
-                  {
-                    headline: "Headline",
-                    location: "Location",
-                    introduction: "Introduction",
-                    button: "Submit button",
-                    thanks: "Confirmation message",
-                  }[k]
-                }
-                <textarea
-                  required
-                  maxLength={
-                    k === "introduction" || k === "thanks" ? 2000 : 150
-                  }
-                  rows={k === "introduction" ? 4 : 2}
-                  value={draft.content[k]}
-                  onChange={(e) =>
-                    edit({
-                      ...draft,
-                      content: { ...draft.content, [k]: e.target.value },
-                    })
-                  }
-                />
-              </label>
-            ))}
-            {(["highlights", "programs"] as const).map((k) => (
-              <label key={k}>
-                {k === "highlights"
-                  ? "Highlights · up to six"
-                  : "Programs · up to ten"}{" "}
-                (one per line)
-                <textarea
-                  rows={4}
-                  defaultValue={draft.content[k].join("\n")}
-                  onChange={(e) =>
+      <div className={draft ? "v3-split" : ""}>
+        <div>
+          {draft && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void change("Save");
+              }}
+            >
+              <fieldset disabled={busy}>
+                <legend>Page content</legend>
+                {(
+                  [
+                    "headline",
+                    "location",
+                    "introduction",
+                    "button",
+                    "thanks",
+                  ] as const
+                ).map((k) => (
+                  <label key={k}>
+                    {
+                      {
+                        headline: "Headline",
+                        location: "Location",
+                        introduction: "Introduction",
+                        button: "Submit button",
+                        thanks: "Confirmation message",
+                      }[k]
+                    }
+                    <textarea
+                      required
+                      maxLength={
+                        k === "introduction" || k === "thanks" ? 2000 : 150
+                      }
+                      rows={k === "introduction" ? 4 : 2}
+                      value={draft.content[k]}
+                      onChange={(e) =>
+                        edit({
+                          ...draft,
+                          content: { ...draft.content, [k]: e.target.value },
+                        })
+                      }
+                    />
+                  </label>
+                ))}
+                <Programmes
+                  name=""
+                  allowUnsure={false}
+                  value={draft.content.programs
+                    .filter((p) => bands.includes(p))
+                    .join(" | ")}
+                  change={(value) =>
                     edit({
                       ...draft,
                       content: {
                         ...draft.content,
-                        [k]: e.target.value
-                          .split("\n")
-                          .map((v) => v.trim())
-                          .filter(Boolean),
+                        programs: [
+                          ...draft.content.programs.filter(
+                            (p) => !bands.includes(p),
+                          ),
+                          ...(value ? value.split(" | ") : []),
+                        ],
                       },
                     })
                   }
                 />
-              </label>
-            ))}
-            <label>
-              Palette
-              <select
-                value={draft.content.theme}
-                onChange={(e) =>
-                  edit({
-                    ...draft,
-                    content: { ...draft.content, theme: e.target.value },
-                  })
-                }
+                {(["highlights", "programs"] as const).map((k) => (
+                  <label key={k}>
+                    {k === "highlights"
+                      ? "Highlights · up to six"
+                      : "Programs · up to ten"}{" "}
+                    (one per line)
+                    <textarea
+                      rows={4}
+                      key={
+                        k === "programs"
+                          ? draft.content.programs
+                              .filter((p) => bands.includes(p))
+                              .join()
+                          : "highlights"
+                      }
+                      defaultValue={draft.content[k].join("\n")}
+                      onChange={(e) =>
+                        edit({
+                          ...draft,
+                          content: {
+                            ...draft.content,
+                            [k]: e.target.value
+                              .split("\n")
+                              .map((v) => v.trim())
+                              .filter(Boolean),
+                          },
+                        })
+                      }
+                    />
+                  </label>
+                ))}
+                <label>
+                  Palette
+                  <select
+                    value={draft.content.theme}
+                    onChange={(e) =>
+                      edit({
+                        ...draft,
+                        content: { ...draft.content, theme: e.target.value },
+                      })
+                    }
+                  >
+                    <option>Forest</option>
+                    <option>Ocean</option>
+                    <option>Plum</option>
+                  </select>
+                </label>
+                {(["phone", "start"] as const).map((k) => (
+                  <label key={k}>
+                    <input
+                      type="checkbox"
+                      checked={draft.content[k]}
+                      onChange={(e) =>
+                        edit({
+                          ...draft,
+                          content: { ...draft.content, [k]: e.target.checked },
+                        })
+                      }
+                    />
+                    {k === "phone"
+                      ? "Include optional phone"
+                      : "Include preferred start date"}
+                  </label>
+                ))}
+              </fieldset>
+              <button disabled={busy}>Save page for review</button>
+              <button
+                type="button"
+                className="light"
+                disabled={busy}
+                onClick={() => {
+                  if (confirm("Discard edits?")) edit(null);
+                }}
               >
-                <option>Forest</option>
-                <option>Ocean</option>
-                <option>Plum</option>
-              </select>
-            </label>
-            {(["phone", "start"] as const).map((k) => (
-              <label key={k}>
-                <input
-                  type="checkbox"
-                  checked={draft.content[k]}
-                  onChange={(e) =>
-                    edit({
-                      ...draft,
-                      content: { ...draft.content, [k]: e.target.checked },
-                    })
-                  }
-                />
-                {k === "phone"
-                  ? "Include optional phone"
-                  : "Include preferred start date"}
-              </label>
-            ))}
-          </fieldset>
-          <button disabled={busy}>Save page for review</button>
-          <button
-            type="button"
-            className="light"
-            disabled={busy}
-            onClick={() => {
-              if (confirm("Discard edits?")) edit(null);
-            }}
-          >
-            Discard edits
-          </button>
-        </form>
-      )}
-      {error && <p role="alert">{error}</p>}
-      {message && <p role="status">{message}</p>}
-      {shown && (
-        <>
-          <h3>{draft ? "Live preview" : "Saved preview"}</h3>
-          <LandingView content={shown} name={r.name} />
-          <p>After submission · {shown.thanks}</p>
-        </>
-      )}
+                Discard edits
+              </button>
+            </form>
+          )}
+          {error && <p role="alert">{error}</p>}
+          {message && <p role="status">{message}</p>}
+        </div>
+        <div>
+          {" "}
+          {shown && (
+            <>
+              <h3>{draft ? "Live preview" : "Saved preview"}</h3>
+              <Switcher
+                options={["Desktop", "Mobile"]}
+                value={size}
+                change={resize}
+                label="Preview width"
+              />
+              <div
+                style={{
+                  maxWidth: size === "Mobile" ? 390 : "100%",
+                  margin: "auto",
+                }}
+              >
+                <LandingView content={shown} name={r.name} />
+              </div>
+              <p>After submission · {shown.thanks}</p>
+            </>
+          )}
+        </div>
+      </div>
       <h3>Lifetime page activity</h3>
       <p>
         {stats.visits} visits · {stats.inquiries} inquiries · {stats.leads} new

@@ -263,110 +263,112 @@ export default function Operations({
         <section>
           <AdAccounts key={cid} cid={cid} user={workspace.user_id} api={api} />
           <h3>Other connections</h3>
-          {[
-            "Lead webhook",
-            "Meta Lead Ads",
-            ...(d.items.some(
-              (i) =>
-                i.provider === "Google Ads" &&
-                i.centre === cid &&
-                i.status !== "Disconnected",
-            )
-              ? ["Google Ads"]
-              : []),
-            "GoHighLevel",
-            "Resend",
-            "Twilio",
-            "Skool",
-          ].map((provider) => {
-            const item = d.items.find(
-                (i) => i.centre === cid && i.provider === provider,
-              ),
-              active = item && item.status !== "Disconnected",
-              native = provider === "Lead webhook";
-            return (
-              <details key={cid + provider}>
-                <summary>
-                  {provider} · {item?.status || "Disconnected"}
-                </summary>
-                {native && d.blocked[cid] && <p>{d.blocked[cid]}</p>}
-                {active && native && (
-                  <>
-                    <code>
-                      {window.location.origin}/api/v1/webhooks/lead/{item.id}
-                    </code>
-                    <small>
-                      Last signed event ·{" "}
-                      {item.verified ? date(item.verified) : "None"}
-                    </small>
-                  </>
-                )}
-                {provider === "Google Ads" ? (
-                  <p>Legacy storage only. Configure reporting above.</p>
-                ) : native || !d.demo ? (
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      if (
-                        active &&
-                        !confirm(
-                          "Replace the key and invalidate previous credentials?",
+          <div className="v3-providers">
+            {[
+              "Lead webhook",
+              "Meta Lead Ads",
+              ...(d.items.some(
+                (i) =>
+                  i.provider === "Google Ads" &&
+                  i.centre === cid &&
+                  i.status !== "Disconnected",
+              )
+                ? ["Google Ads"]
+                : []),
+              "GoHighLevel",
+              "Resend",
+              "Twilio",
+              "Skool",
+            ].map((provider) => {
+              const item = d.items.find(
+                  (i) => i.centre === cid && i.provider === provider,
+                ),
+                active = item && item.status !== "Disconnected",
+                native = provider === "Lead webhook";
+              return (
+                <details key={cid + provider}>
+                  <summary>
+                    {provider} · {item?.status || "Disconnected"}
+                  </summary>
+                  {native && d.blocked[cid] && <p>{d.blocked[cid]}</p>}
+                  {active && native && (
+                    <>
+                      <code>
+                        {window.location.origin}/api/v1/webhooks/lead/{item.id}
+                      </code>
+                      <small>
+                        Last signed event ·{" "}
+                        {item.verified ? date(item.verified) : "None"}
+                      </small>
+                    </>
+                  )}
+                  {provider === "Google Ads" ? (
+                    <p>Legacy storage only. Configure reporting above.</p>
+                  ) : native || !d.demo ? (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (
+                          active &&
+                          !confirm(
+                            "Replace the key and invalidate previous credentials?",
+                          )
                         )
-                      )
-                        return;
-                      const form = e.currentTarget;
-                      void save(path, {
-                        provider,
-                        centre: cid,
-                        action: "configure",
-                        ...Object.fromEntries(new FormData(form)),
-                      });
-                      form.reset();
-                    }}
-                  >
-                    {!native && (
-                      <label>
-                        Token for storage only
-                        <input
-                          type="password"
-                          name="credential"
-                          required
-                          autoComplete="off"
-                        />
-                      </label>
-                    )}
-                    <button disabled={busy || (native && !!d.blocked[cid])}>
-                      {native
-                        ? active
-                          ? "Rotate key"
-                          : "Create webhook"
-                        : "Store credential"}
+                          return;
+                        const form = e.currentTarget;
+                        void save(path, {
+                          provider,
+                          centre: cid,
+                          action: "configure",
+                          ...Object.fromEntries(new FormData(form)),
+                        });
+                        form.reset();
+                      }}
+                    >
+                      {!native && (
+                        <label>
+                          Token for storage only
+                          <input
+                            type="password"
+                            name="credential"
+                            required
+                            autoComplete="off"
+                          />
+                        </label>
+                      )}
+                      <button disabled={busy || (native && !!d.blocked[cid])}>
+                        {native
+                          ? active
+                            ? "Rotate key"
+                            : "Create webhook"
+                          : "Store credential"}
+                      </button>
+                    </form>
+                  ) : (
+                    <p>Vendor credentials are disabled in demo mode.</p>
+                  )}
+                  {active && (
+                    <button
+                      className="light"
+                      disabled={busy}
+                      onClick={() =>
+                        confirm(
+                          "Disconnect " + provider + " and remove its key?",
+                        ) &&
+                        save(path, {
+                          provider,
+                          centre: cid,
+                          action: "disconnect",
+                        })
+                      }
+                    >
+                      Disconnect
                     </button>
-                  </form>
-                ) : (
-                  <p>Vendor credentials are disabled in demo mode.</p>
-                )}
-                {active && (
-                  <button
-                    className="light"
-                    disabled={busy}
-                    onClick={() =>
-                      confirm(
-                        "Disconnect " + provider + " and remove its key?",
-                      ) &&
-                      save(path, {
-                        provider,
-                        centre: cid,
-                        action: "disconnect",
-                      })
-                    }
-                  >
-                    Disconnect
-                  </button>
-                )}
-              </details>
-            );
-          })}
+                  )}
+                </details>
+              );
+            })}
+          </div>
         </section>
       )}
       <section>

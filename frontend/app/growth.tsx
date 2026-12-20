@@ -1,3 +1,6 @@
+import { Phone, LeadBands, zoneOptions } from "./onboarding/controls";
+import { SearchSelect } from "./onboarding/options";
+import { Switcher, Sheet } from "./surfaces";
 import Sales, {
   SalesFields,
   NextSteps,
@@ -198,6 +201,7 @@ export function Delegation({
   centre: Centre;
   save: (e: FormEvent<HTMLFormElement>, route: string, extra: object) => void;
 }) {
+  const [zone, setZone] = useState(centre.zone);
   return (
     <section>
       <h2>Agency service permissions</h2>
@@ -223,10 +227,13 @@ export function Delegation({
             {s[0].toUpperCase() + s.slice(1)}
           </label>
         ))}
-        <label>
-          Centre time zone
-          <input name="zone" required defaultValue={centre.zone} />
-        </label>
+        <SearchSelect
+          label="Centre time zone"
+          name="zone"
+          value={zone}
+          select={setZone}
+          options={zoneOptions(centre.location.country)}
+        />
         <button>Save service permissions</button>
       </form>
     </section>
@@ -254,6 +261,8 @@ function Records({
       : enroll
         ? "enrollments"
         : "campaigns";
+  const [layout, changeLayout] = useState("List"),
+    [register, tab] = useState(initialLead ? "Applications" : "Register");
   const [platform, selectPlatform] = useState("");
   const campaigns = acq ? data.acquisition_campaigns : data.campaigns;
   const leads = data.leads || [];
@@ -461,6 +470,23 @@ function Records({
     const address = target?.location;
     return (
       <form
+        className="campaign-plan"
+        onInput={(e) => {
+          const form = e.currentTarget;
+          const fields = new FormData(form);
+          const budget = String(fields.get("budget") || "");
+          const remaining = Number(budget) - Number(fields.get("spend") || 0);
+          const preview = form.querySelector("output");
+          if (preview)
+            preview.value = [
+              fields.get("name") || "Untitled campaign",
+              fields.get("platform"),
+              budget
+                ? (remaining < 0 ? "Over budget by " : "Remaining ") +
+                  Math.abs(remaining).toFixed(2)
+                : "No budget set",
+            ].join(" · ");
+        }}
         onSubmit={(e) =>
           submit(
             e,
@@ -470,142 +496,153 @@ function Records({
         }
       >
         {!c && pick}
-        {!acq && address && (
-          <div className="cs-target">
-            <strong>Local advertising · {target?.name}</strong>
-            <p>
-              {address.street && address.city && address.country
-                ? [
-                    address.street,
-                    address.city,
-                    address.region,
-                    address.postal,
-                    address.country,
-                  ]
-                    .filter(Boolean)
-                    .join(", ")
-                : "Complete the physical address in Business profile."}
-            </p>
-            {address.radius && (
+        <div>
+          <h3>Campaign brief</h3>
+          <label>
+            Campaign name
+            <input required name="name" defaultValue={c?.name} />
+          </label>
+          <label>
+            Advertising platform
+            <select name="platform" defaultValue={c?.platform || "Other"}>
+              {options(["Other", "Meta Ads", "Google Ads"])}
+            </select>
+          </label>
+          <label>
+            Ad account ID
+            <input
+              name="account_id"
+              inputMode="numeric"
+              pattern="[0-9]{1,32}"
+              placeholder="Digits only"
+              defaultValue={c?.account_id || ""}
+            />
+          </label>
+          <label>
+            External campaign ID
+            <input
+              name="external_id"
+              inputMode="numeric"
+              pattern="[0-9]{1,32}"
+              placeholder="Digits only"
+              defaultValue={c?.external_id || ""}
+            />
+          </label>
+          <label>
+            Start date
+            <input
+              name="starts_on"
+              type="date"
+              defaultValue={c?.starts_on || ""}
+            />
+          </label>
+          <label>
+            End date
+            <input name="ends_on" type="date" defaultValue={c?.ends_on || ""} />
+          </label>
+          <label>
+            Total impressions
+            <input
+              name="impressions"
+              type="number"
+              min="0"
+              step="1"
+              defaultValue={c?.impressions ?? ""}
+            />
+          </label>
+          <label>
+            Total clicks
+            <input
+              name="clicks"
+              type="number"
+              min="0"
+              step="1"
+              defaultValue={c?.clicks ?? ""}
+            />
+          </label>
+        </div>
+        <div>
+          <h3>Target and budget</h3>
+          <output className="v3-context" aria-label="Campaign summary">
+            {c
+              ? c.name + " · " + c.platform
+              : "Enter a campaign name and budget to preview the remaining spend."}
+          </output>
+          {!acq && address && (
+            <div className="cs-target">
+              <strong>Local advertising · {target?.name}</strong>
               <p>
-                Service radius · {address.radius} {address.units}
+                {address.street && address.city && address.country
+                  ? [
+                      address.street,
+                      address.city,
+                      address.region,
+                      address.postal,
+                      address.country,
+                    ]
+                      .filter(Boolean)
+                      .join(", ")
+                  : "Complete the physical address in Business profile."}
               </p>
-            )}
-            <p>
-              Planning only · Address verification and paid publishing
-              unavailable. Active status is local.
-            </p>
-          </div>
-        )}
-        <label>
-          Campaign name
-          <input required name="name" defaultValue={c?.name} />
-        </label>
-        <label>
-          Advertising platform
-          <select name="platform" defaultValue={c?.platform || "Other"}>
-            {options(["Other", "Meta Ads", "Google Ads"])}
-          </select>
-        </label>
-        <label>
-          Ad account ID
-          <input
-            name="account_id"
-            inputMode="numeric"
-            pattern="[0-9]{1,32}"
-            placeholder="Digits only"
-            defaultValue={c?.account_id || ""}
-          />
-        </label>
-        <label>
-          External campaign ID
-          <input
-            name="external_id"
-            inputMode="numeric"
-            pattern="[0-9]{1,32}"
-            placeholder="Digits only"
-            defaultValue={c?.external_id || ""}
-          />
-        </label>
-        <label>
-          Start date
-          <input
-            name="starts_on"
-            type="date"
-            defaultValue={c?.starts_on || ""}
-          />
-        </label>
-        <label>
-          End date
-          <input name="ends_on" type="date" defaultValue={c?.ends_on || ""} />
-        </label>
-        <label>
-          Total impressions
-          <input
-            name="impressions"
-            type="number"
-            min="0"
-            step="1"
-            defaultValue={c?.impressions ?? ""}
-          />
-        </label>
-        <label>
-          Total clicks
-          <input
-            name="clicks"
-            type="number"
-            min="0"
-            step="1"
-            defaultValue={c?.clicks ?? ""}
-          />
-        </label>
-        <label>
-          Lifetime budget
-          <input
-            name="budget"
-            type="number"
-            step=".01"
-            min="0"
-            defaultValue={c?.budget ?? ""}
-          />
-        </label>
-        <label>
-          Attributed contribution before ad spend
-          <input
-            name="contribution"
-            type="number"
-            min="0"
-            step=".01"
-            defaultValue={c?.contribution ?? ""}
-          />
-        </label>
-        <label>
-          Total spend
-          <input
-            name="spend"
-            type="number"
-            min="0"
-            step=".01"
-            required
-            defaultValue={c?.spend || 0}
-          />
-        </label>
-        <label>
-          Status
-          <select
-            name="status"
-            defaultValue={c?.status || (acq ? "Active" : "Paused")}
-          >
-            {(acq ||
-              c?.status === "Active" ||
-              (c?.review_state === "Ready to launch" &&
-                (d.role !== "owner" || d.business?.independent))) && (
-              <option>Active</option>
-            )}
-            {options(["Paused", "Finished"])}
-          </select>
-        </label>
-        {submitButton}
+              {address.radius && (
+                <p>
+                  Service radius · {address.radius} {address.units}
+                </p>
+              )}
+              <p>
+                Planning only · Address verification and paid publishing
+                unavailable. Active status is local.
+              </p>
+            </div>
+          )}
+          <label>
+            Lifetime budget
+            <input
+              name="budget"
+              type="number"
+              step=".01"
+              min="0"
+              defaultValue={c?.budget ?? ""}
+            />
+          </label>
+          <label>
+            Attributed contribution before ad spend
+            <input
+              name="contribution"
+              type="number"
+              min="0"
+              step=".01"
+              defaultValue={c?.contribution ?? ""}
+            />
+          </label>
+          <label>
+            Total spend
+            <input
+              name="spend"
+              type="number"
+              min="0"
+              step=".01"
+              required
+              defaultValue={c?.spend || 0}
+            />
+          </label>
+          <label>
+            Status
+            <select
+              name="status"
+              defaultValue={c?.status || (acq ? "Active" : "Paused")}
+            >
+              {(acq ||
+                c?.status === "Active" ||
+                (c?.review_state === "Ready to launch" &&
+                  (d.role !== "owner" || d.business?.independent))) && (
+                <option>Active</option>
+              )}
+              {options(["Paused", "Finished"])}
+            </select>
+          </label>
+          {submitButton}
+        </div>
       </form>
     );
   }
@@ -705,6 +742,89 @@ function Records({
         label(c.centre),
       ),
   );
+  const contact = (l: Lead, s: string) => (
+    <Sheet
+      key={l.id}
+      id={"parent-" + l.id}
+      title={l.name}
+      error={err}
+      summary={
+        <>
+          {l.name}
+          <p>{label(l.centre)}</p>
+        </>
+      }
+    >
+      <div className="v3-context">
+        <span className="v3-pill">{s}</span>
+        <h3>{label(l.centre)}</h3>
+        <p>
+          {l.email} {l.phone}
+        </p>
+        <p>
+          {l.source} · {campaigns.find((c) => c.id === l.campaign)?.name}
+        </p>
+        <p>
+          {[l.age_range, l.schedule, l.desired].filter(Boolean).join(" · ")}
+        </p>
+        {l.follow_up && <p>Follow up {l.follow_up}</p>}
+      </div>
+      {s !== "Enrolled" && can(l.centre) && (
+        <form
+          onSubmit={(e) => submit(e, "leads/" + l.id, { centre: l.centre })}
+        >
+          <label>
+            Stage
+            <select name="stage" defaultValue={s}>
+              {options(
+                stages.filter(
+                  (x) => x === s || (!x.startsWith("Tour") && x !== "Enrolled"),
+                ),
+              )}
+            </select>
+          </label>
+          <label>
+            Follow up
+            <input
+              type="date"
+              name="follow_up"
+              defaultValue={l.follow_up || ""}
+            />
+          </label>
+          <textarea name="note" placeholder="Add a note" />
+          {submitButton}
+        </form>
+      )}
+      {!["Enrolled", "Lost"].includes(s) && can(l.centre, "enrollments") && (
+        <>
+          <button className="light" onClick={() => open(l.id)}>
+            Enroll
+          </button>
+          {form === l.id && (
+            <form
+              onSubmit={(e) =>
+                submit(e, "leads/" + l.id, {
+                  centre: l.centre,
+                  stage: "Enrolled",
+                })
+              }
+            >
+              {program}
+              {submitButton}
+            </form>
+          )}
+        </>
+      )}
+      <h3>Activity</h3>
+      {data.lead_activities
+        .filter((a) => a.lead === l.id)
+        .map((a) => (
+          <p key={a.id}>
+            {a.detail} · {now(a.created)}
+          </p>
+        ))}
+    </Sheet>
+  );
   return (
     <>
       {message && (
@@ -750,25 +870,6 @@ function Records({
             </article>
           ))}
         </section>
-      )}
-      {parent && (
-        <Priorities
-          d={d}
-          selected={selected}
-          api={api}
-          open={(_, id) => {
-            find("");
-            limit("");
-            target(id);
-            const el = document.getElementById(
-              "parent-" + id,
-            ) as HTMLDetailsElement | null;
-            if (el) {
-              el.open = true;
-              el.scrollIntoView({ block: "center" });
-            }
-          }}
-        />
       )}
       {analysis && (
         <Insights d={d} api={api} selected={selected} download={d.me.reports} />
@@ -956,10 +1057,10 @@ function Records({
                   </>
                 ) : (
                   <>
-                    <label>
-                      Phone
-                      <input name="phone" />
-                    </label>
+                    <Phone
+                      key={"phone" + scope}
+                      country={centre(scope)?.location.country}
+                    />
                     {can(scope, "conversations") && (
                       <fieldset>
                         <legend>Communication consent</legend>
@@ -984,10 +1085,7 @@ function Records({
                       Source
                       <input name="source" required defaultValue="Direct" />
                     </label>
-                    <label>
-                      Age range
-                      <input name="age_range" />
-                    </label>
+                    <LeadBands key={"bands" + scope} />
                     <label>
                       Preferred program
                       <input name="program" />
@@ -1031,6 +1129,47 @@ function Records({
       )}
       {err && <p role="alert">{err}</p>}
       {parent && (
+        <Switcher
+          label="Lead view"
+          options={["List", "Pipeline"]}
+          value={layout}
+          change={changeLayout}
+        />
+      )}
+      {parent && layout === "List" && (
+        <section className="overflow-auto">
+          <table>
+            <thead>
+              <tr>
+                {[
+                  "Parent / centre",
+                  "Stage",
+                  "Source",
+                  "Contact",
+                  "Follow up",
+                ].map((h) => (
+                  <th key={h}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((l) => (
+                <tr key={l.id}>
+                  <td>{contact(l, l.stage)}</td>
+                  <td>
+                    <span className="v3-pill">{l.stage}</span>
+                  </td>
+                  <td>{l.source}</td>
+                  <td>{l.email || l.phone || "—"}</td>
+                  <td>{l.follow_up || "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {!filtered.length && <p>No leads match these filters.</p>}
+        </section>
+      )}
+      {parent && layout === "Pipeline" && (
         <div className="pipeline">
           {stages
             .filter((s) => !filter || s === filter)
@@ -1041,93 +1180,30 @@ function Records({
                 </h2>
                 {filtered
                   .filter((l) => l.stage === s)
-                  .map((l) => (
-                    <details key={l.id} id={"parent-" + l.id}>
-                      <summary>
-                        {l.name}
-                        <p>{label(l.centre)}</p>
-                      </summary>
-                      <p>
-                        {l.email} {l.phone}
-                      </p>
-                      <p>
-                        {l.source} ·{" "}
-                        {campaigns.find((c) => c.id === l.campaign)?.name}
-                      </p>
-                      <p>
-                        {[l.age_range, l.schedule, l.desired]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </p>
-                      {l.follow_up && <p>Follow up {l.follow_up}</p>}
-                      {s !== "Enrolled" && can(l.centre) && (
-                        <form
-                          onSubmit={(e) =>
-                            submit(e, "leads/" + l.id, { centre: l.centre })
-                          }
-                        >
-                          <label>
-                            Stage
-                            <select name="stage" defaultValue={s}>
-                              {options(
-                                stages.filter(
-                                  (x) =>
-                                    x === s ||
-                                    (!x.startsWith("Tour") && x !== "Enrolled"),
-                                ),
-                              )}
-                            </select>
-                          </label>
-                          <label>
-                            Follow up
-                            <input
-                              type="date"
-                              name="follow_up"
-                              defaultValue={l.follow_up || ""}
-                            />
-                          </label>
-                          <textarea name="note" placeholder="Add a note" />
-                          {submitButton}
-                        </form>
-                      )}
-                      {!["Enrolled", "Lost"].includes(s) &&
-                        can(l.centre, "enrollments") && (
-                          <>
-                            <button
-                              className="light"
-                              onClick={() => open(l.id)}
-                            >
-                              Enroll
-                            </button>
-                            {form === l.id && (
-                              <form
-                                onSubmit={(e) =>
-                                  submit(e, "leads/" + l.id, {
-                                    centre: l.centre,
-                                    stage: "Enrolled",
-                                  })
-                                }
-                              >
-                                {program}
-                                {submitButton}
-                              </form>
-                            )}
-                          </>
-                        )}
-                      <h3>Activity</h3>
-                      {data.lead_activities
-                        .filter((a) => a.lead === l.id)
-                        .map((a) => (
-                          <p key={a.id}>
-                            {a.detail} · {now(a.created)}
-                          </p>
-                        ))}
-                    </details>
-                  ))}
+                  .map((l) => contact(l, s))}
                 {!filtered.some((l) => l.stage === s) && <p>No leads</p>}
               </section>
             ))}
         </div>
+      )}
+      {parent && (
+        <Priorities
+          d={d}
+          selected={selected}
+          api={api}
+          open={(_, id) => {
+            find("");
+            limit("");
+            target(id);
+            const el = document.getElementById(
+              "parent-" + id,
+            ) as HTMLDetailsElement | null;
+            if (el) {
+              el.open = true;
+              el.scrollIntoView({ block: "center" });
+            }
+          }}
+        />
       )}
       {acq && (
         <Sales
@@ -1162,6 +1238,120 @@ function Records({
               {options(["Meta Ads", "Google Ads", "Other"])}
             </select>
           </label>
+          <div
+            className="campaign-directory"
+            role="table"
+            aria-label="Campaigns"
+          >
+            <div role="row" className="v3-campaign-head">
+              {[
+                "Campaign",
+                "Channel",
+                "Status",
+                "Spend / budget and performance",
+              ].map((h) => (
+                <div role="columnheader" key={h}>
+                  {h}
+                </div>
+              ))}
+            </div>
+            {assignedCampaigns.map((c) => (
+              <div role="row" key={c.id}>
+                <div role="cell" aria-colspan={4}>
+                  <details className="campaign-row" key={c.id}>
+                    <summary>
+                      <b>{c.name}</b>
+                      <span>{c.platform}</span>
+                      <span>
+                        <span className="v3-pill">{c.status}</span>
+                        {!acq &&
+                          c.status === "Paused" &&
+                          " · " + c.review_state}
+                        {c.budget != null &&
+                          Number(c.spend) > Number(c.budget) && (
+                            <strong>
+                              {" "}
+                              · Over budget by{" "}
+                              {(Number(c.spend) - Number(c.budget)).toFixed(2)}
+                            </strong>
+                          )}
+                        {c.budget != null &&
+                          Number(c.budget) > 0 &&
+                          Number(c.spend) === Number(c.budget) && (
+                            <strong> · Budget exhausted</strong>
+                          )}
+                      </span>
+                      <p>
+                        {label(c.centre)} · Spend {c.spend} ·{" "}
+                        {records.filter((l) => l.campaign === c.id).length}{" "}
+                        leads · Budget {c.budget ?? "—"} · ROI{" "}
+                        {c.roi == null ? "—" : c.roi + "%"}
+                        {Number(c.budget) > 0 && (
+                          <>
+                            {" "}
+                            <progress
+                              max={Number(c.budget)}
+                              value={Number(c.spend)}
+                            />{" "}
+                            {Math.round(
+                              (100 * Number(c.spend)) / Number(c.budget),
+                            )}
+                            % spent
+                          </>
+                        )}
+                      </p>
+                    </summary>
+                    <AdReports
+                      api={api}
+                      user={d.user_id}
+                      cid={acq ? undefined : c.centre}
+                      campaign={c}
+                    />
+                    <AdMetrics
+                      c={c}
+                      agency={acq}
+                      leads={records.filter((r) => r.campaign === c.id).length}
+                      conversions={
+                        acq
+                          ? data.prospects.filter(
+                              (p) => p.campaign === c.id && p.stage === "Won",
+                            ).length
+                          : data.enrollments.filter(
+                              (e) => lead(e.lead)?.campaign === c.id,
+                            ).length
+                      }
+                    />
+                    {!acq && !d.business?.independent && d.role !== "staff" && (
+                      <>
+                        <LandingEditor
+                          cid={c.centre}
+                          id={c.id}
+                          d={d}
+                          manage={can(c.centre)}
+                          api={api}
+                        />
+                        <CampaignReview
+                          cid={c.centre}
+                          d={d}
+                          api={api}
+                          manage={can(c.centre)}
+                          status={c.status}
+                          id={c.id}
+                          updated={c.ad_updated}
+                        />
+                      </>
+                    )}
+                    {acq || can(c.centre) ? (
+                      <div key={c.ad_updated}>{campaignForm(c)}</div>
+                    ) : (
+                      <p>View only</p>
+                    )}
+                  </details>
+                </div>
+              </div>
+            ))}
+          </div>
+          {!assignedCampaigns.length && <p>No matching campaigns.</p>}
           {!acq && !d.business?.independent && d.role !== "staff" && (
             <>
               <h3>Client approval settings</h3>
@@ -1188,123 +1378,55 @@ function Records({
               </p>
             </>
           )}
-          {assignedCampaigns.map((c) => (
-            <details key={c.id}>
-              <summary>
-                {c.name} · {c.platform} · {c.status}
-                {!acq && c.status === "Paused" && " · " + c.review_state}
-                {c.budget != null && Number(c.spend) > Number(c.budget) && (
-                  <strong>
-                    {" "}
-                    · Over budget by{" "}
-                    {(Number(c.spend) - Number(c.budget)).toFixed(2)}
-                  </strong>
-                )}
-                {c.budget != null &&
-                  Number(c.budget) > 0 &&
-                  Number(c.spend) === Number(c.budget) && (
-                    <strong> · Budget exhausted</strong>
-                  )}
-                <p>
-                  {label(c.centre)} · Spend {c.spend} ·{" "}
-                  {records.filter((l) => l.campaign === c.id).length} leads ·
-                  Budget {c.budget ?? "—"} · ROI{" "}
-                  {c.roi == null ? "—" : c.roi + "%"}
-                  {Number(c.budget) > 0 && (
-                    <>
-                      {" "}
-                      <progress
-                        max={Number(c.budget)}
-                        value={Number(c.spend)}
-                      />{" "}
-                      {Math.round((100 * Number(c.spend)) / Number(c.budget))}%
-                      spent
-                    </>
-                  )}
-                </p>
-              </summary>
-              <AdReports
-                api={api}
-                user={d.user_id}
-                cid={acq ? undefined : c.centre}
-                campaign={c}
-              />
-              <AdMetrics
-                c={c}
-                agency={acq}
-                leads={records.filter((r) => r.campaign === c.id).length}
-                conversions={
-                  acq
-                    ? data.prospects.filter(
-                        (p) => p.campaign === c.id && p.stage === "Won",
-                      ).length
-                    : data.enrollments.filter(
-                        (e) => lead(e.lead)?.campaign === c.id,
-                      ).length
-                }
-              />
-              {!acq && !d.business?.independent && d.role !== "staff" && (
-                <>
-                  <LandingEditor
-                    cid={c.centre}
-                    id={c.id}
-                    d={d}
-                    manage={can(c.centre)}
-                    api={api}
-                  />
-                  <CampaignReview
-                    cid={c.centre}
-                    d={d}
-                    api={api}
-                    manage={can(c.centre)}
-                    status={c.status}
-                    id={c.id}
-                    updated={c.ad_updated}
-                  />
-                </>
-              )}
-              {acq || can(c.centre) ? (
-                <div key={c.ad_updated}>{campaignForm(c)}</div>
-              ) : (
-                <p>View only</p>
-              )}
-            </details>
-          ))}
-          {!assignedCampaigns.length && <p>No matching campaigns.</p>}
         </section>
       )}
       {tour && (
-        <section>
-          <h2>Facility tours</h2>
-          <details>
-            <summary>Calendar</summary>
+        <div className="v3-split">
+          <section>
+            <h2>Calendar</h2>
             <TourCalendar
               dates={tours.map(tourDay)}
               selected={calendar}
               onPick={day}
             />
-          </details>
-          {shownTours.map((t) => (
-            <details key={t.id}>
-              <summary>
-                {lead(t.lead)?.name} · {label(t.centre)} · {t.status}
-                <p>
-                  {new Date(t.starts).toLocaleString(undefined, {
-                    timeZone: centre(t.centre)?.zone,
-                  })}{" "}
-                  {centre(t.centre)?.zone}
-                </p>
-              </summary>
-              {t.outcome}
-              {["Scheduled", "Confirmed"].includes(t.status) &&
-                can(t.centre) &&
-                booking(t)}
-            </details>
-          ))}
-          {!shownTours.length && <p>No matching tours.</p>}
-        </section>
+            {calendar && (
+              <button className="light" onClick={() => day("")}>
+                Show all dates
+              </button>
+            )}
+          </section>
+          <section>
+            <h2>Facility tours</h2>
+            {shownTours.map((t) => (
+              <details key={t.id}>
+                <summary>
+                  {lead(t.lead)?.name} · {label(t.centre)} · {t.status}
+                  <p>
+                    {new Date(t.starts).toLocaleString(undefined, {
+                      timeZone: centre(t.centre)?.zone,
+                    })}{" "}
+                    {centre(t.centre)?.zone}
+                  </p>
+                </summary>
+                {t.outcome}
+                {["Scheduled", "Confirmed"].includes(t.status) &&
+                  can(t.centre) &&
+                  booking(t)}
+              </details>
+            ))}
+            {!shownTours.length && <p>No matching tours.</p>}
+          </section>
+        </div>
       )}
       {enroll && d.role !== "staff" && (
+        <Switcher
+          label="Enrollment view"
+          options={["Register", "Applications"]}
+          value={register}
+          change={tab}
+        />
+      )}
+      {enroll && register === "Applications" && d.role !== "staff" && (
         <Applications
           d={d}
           selected={selected}
@@ -1313,7 +1435,7 @@ function Records({
           api={api}
         />
       )}
-      {enroll && (
+      {enroll && (register === "Register" || d.role === "staff") && (
         <section>
           <h2>Enrollment register</h2>
           {data.enrollments

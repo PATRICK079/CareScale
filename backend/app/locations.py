@@ -38,6 +38,7 @@ class NewLocation(Zone):
 
 
 class Location(Zone):
+    program: Name | None = None
     capacity: int | None = Field(None, ge=1, le=100000)
     country: str
     region: Name | None = None
@@ -141,9 +142,15 @@ def update(data: Location, ctx=Depends(session)):
             raise HTTPException(422, "Capacity cannot be below enrolment")
     query(
         db,
-        "update centres set zone=:z,location=cast(:loc as jsonb) where id=:id",
+        """update centres set zone=:z,
+        location=(case when :preserve then location else location - 'program' end) || cast(:loc as jsonb)
+        where id=:id""",
+        preserve="program" not in data.model_fields_set,
         z=data.zone,
-        loc=data.model_dump_json(exclude={"zone", "capacity"}),
+        loc=data.model_dump_json(
+            exclude={"zone", "capacity"}
+            | ({"program"} if "program" not in data.model_fields_set else set())
+        ),
         id=u.centre,
     )
     query(

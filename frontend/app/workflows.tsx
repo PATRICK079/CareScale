@@ -234,6 +234,16 @@ export default function Workflows({
                     (r.manager === "admin"
                       ? "Agency managed"
                       : "Owner managed")}
+                  {r.automatic && (
+                    <span className="v3-flow">
+                      <Clock3 />
+                      {r.delay_minutes
+                        ? r.delay_minutes + " min"
+                        : "Immediately"}{" "}
+                      → {r.channel}
+                      {r.exit_stage ? " · Stop at " + r.exit_stage : ""}
+                    </span>
+                  )}
                 </summary>
                 <form
                   key={r.updated || "new"}

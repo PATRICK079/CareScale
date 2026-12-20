@@ -1,3 +1,5 @@
+import { Phone } from "./onboarding/controls";
+import { SearchSelect, currencies } from "./onboarding/options";
 import { useState, type FormEvent } from "react";
 import { CalendarDays, ArrowRight } from "lucide-react";
 import type { Growth, Props } from "./growth";
@@ -45,12 +47,10 @@ function local(value: string | null) {
     .slice(0, 16);
 }
 export function SalesFields({ p, data }: { p?: Prospect; data: Growth }) {
+  const [currency, change] = useState(p?.currency || "USD");
   return (
     <>
-      <label>
-        Phone
-        <input name="phone" maxLength={150} defaultValue={p?.phone || ""} />
-      </label>
+      <Phone initial={p?.phone || ""} />
       <label>
         Lead source
         <input
@@ -81,16 +81,13 @@ export function SalesFields({ p, data }: { p?: Prospect; data: Growth }) {
           defaultValue={p?.value ?? ""}
         />
       </label>
-      <label>
-        Currency code
-        <input
-          maxLength={3}
-          required
-          name="currency"
-          pattern="[A-Z]{3}"
-          defaultValue={p?.currency || "USD"}
-        />
-      </label>
+      <SearchSelect
+        label="Currency"
+        value={currency}
+        options={currencies}
+        select={change}
+      />
+      <input type="hidden" name="currency" value={currency} />
     </>
   );
 }

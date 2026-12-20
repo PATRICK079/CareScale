@@ -1,3 +1,5 @@
+import { Programmes, bands } from "./onboarding/controls";
+import { Switcher } from "./surfaces";
 import Knowledge from "./knowledge";
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -102,6 +104,7 @@ export default function Copilot({
   tell: (s: string) => void;
   navigate: (view: string, cid: string, lead: string) => void;
 }) {
+  const [tab, change] = useState("Activity");
   const [draftMode, setDraftMode] = useState<{
     revision: string;
     value: string;
@@ -206,313 +209,336 @@ export default function Copilot({
               </article>
             ))}
           </div>
-          <section>
-            <div className="msgbar">
-              <h2>Autopilot activity</h2>
-              <small>Simulator only · {cfg.automation.zone}</small>
-            </div>
-            <p>
-              This month · {cfg.automation.stats.replies} replies ·{" "}
-              {cfg.automation.stats.qualified} qualified ·{" "}
-              {cfg.automation.stats.bookings} tours booked ·{" "}
-              {cfg.automation.stats.escalations} handed to staff
-            </p>
-            <details>
-              <summary>
-                Recent decisions ({cfg.automation.events.length})
-              </summary>
-              {cfg.automation.events.length === 0 && (
-                <p>No simulated Autopilot activity.</p>
+          <Switcher
+            label="Assistant tools"
+            options={
+              manager
+                ? ["Activity", "Knowledge", "Assistant settings"]
+                : ["Activity", "Assistant settings"]
+            }
+            value={tab}
+            change={change}
+          />
+          <div hidden={tab !== "Activity"}>
+            {" "}
+            <section>
+              <h2>Recent draft activity</h2>
+              {!cfg.recent.length && (
+                <p>
+                  No drafts yet. Enable Copilot, then open a parent conversation
+                  to review a suggestion.
+                </p>
               )}
-              {cfg.automation.events.map((event) => (
-                <div key={event.id} className="msgbar">
+              {cfg.recent.map((r) => (
+                <div key={r.id} className="msgbar">
                   <div>
                     <strong>
-                      {event.name} · {event.intent || "Awaiting review"}
+                      {r.name} · {r.intent}
                     </strong>
                     <p>
-                      {event.reason || "Queued"}{" "}
-                      {event.score != null &&
-                        " · Rule score " + event.score + "/100"}
+                      {r.provider === "openai" ? "OpenAI" : "Simulator"} ·{" "}
+                      {r.recommendation}
                     </p>
-                    <time>
-                      {event.state === "Pending" ? "Due " : ""}
-                      {new Date(
-                        event.state === "Pending" ? event.due : event.created,
-                      ).toLocaleString(undefined, {
-                        timeZone: cfg.automation.zone,
-                      })}
-                    </time>
+                    {r.approved_body && !cfg.demo && (
+                      <details>
+                        <summary>Approved text · unsent</summary>
+                        <p>{r.approved_body}</p>
+                      </details>
+                    )}
+                    <time>{new Date(r.created).toLocaleString()}</time>
                   </div>
-                  <small>{event.state}</small>
+                  <small>{r.state}</small>
                   <button
                     className="light"
-                    onClick={() => navigate("Conversations", cid, event.lead)}
+                    onClick={() => navigate("Conversations", cid, r.lead)}
                   >
                     View thread
                   </button>
                 </div>
               ))}
-            </details>
-          </section>
-          <section>
-            <h2>OpenAI usage this month</h2>
-            <p>
-              {cfg.model
-                ? "Configured model · " + cfg.model
-                : "OpenAI disabled or missing server configuration"}{" "}
-              · {cfg.metering.requests} requests · {cfg.metering.failures}{" "}
-              failed · {cfg.metering.pending} in progress
-            </p>
-            <p>
-              {cfg.metering.input_tokens} input tokens (
-              {cfg.metering.cached_tokens} cached) ·{" "}
-              {cfg.metering.output_tokens} output tokens ·{" "}
-              {cfg.metering.estimated_usd !== null
-                ? "Estimated USD " + cfg.metering.estimated_usd
-                : "No priced usage"}
-              {cfg.metering.unpriced > 0 &&
-                " · " + cfg.metering.unpriced + " requests without estimates"}
-            </p>
-          </section>
-          {manager && (
-            <Knowledge
-              key={cid}
-              user={d.user_id}
-              cid={cid}
-              api={api}
-              tell={tell}
-              refresh={() => void q.refetch()}
-            />
-          )}
-          <section>
-            <h2>Centre knowledge</h2>
-            <p>
-              Only enter confirmed, parent-facing information. Leave unknown
-              details blank. Copilot uses verified answers. It cannot confirm
-              bookings or check live vacancies.
-            </p>
-            {cfg.verified && (
+            </section>
+            <section>
+              <div className="msgbar">
+                <h2>Autopilot activity</h2>
+                <small>Simulator only · {cfg.automation.zone}</small>
+              </div>
               <p>
-                <CheckCheck /> Verified by a workspace manager ·{" "}
-                {new Date(cfg.updated).toLocaleString()}
+                This month · {cfg.automation.stats.replies} replies ·{" "}
+                {cfg.automation.stats.qualified} qualified ·{" "}
+                {cfg.automation.stats.bookings} tours booked ·{" "}
+                {cfg.automation.stats.escalations} handed to staff
               </p>
-            )}
-            <form
-              key={cid + cfg.updated}
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const f = new FormData(e.currentTarget);
-                const facts = Object.fromEntries(
-                  Object.keys(topics)
-                    .map((k) => [k, String(f.get(k) || "").trim()])
-                    .filter(([, v]) => v),
-                );
-                const list = (key: string) =>
-                  String(f.get(key) || "")
-                    .split(/[,\n]/)
-                    .map((v) => v.trim())
-                    .filter(Boolean);
-                if (
-                  autopilot &&
-                  !confirm(
-                    "Enable automatic simulated replies for " +
-                      centre.name +
-                      "? Configured qualification and booking actions will update demo records. Pending decisions will be cancelled.",
-                  )
-                )
-                  return;
-                lock(true);
-                warn("");
-                try {
-                  await api("copilot/" + cid, {
-                    voice: {
-                      tone: f.get("tone"),
-                      greeting: f.get("intro"),
-                      instructions: f.get("instructions"),
-                    },
-                    mode: f.get("mode"),
-                    provider: autopilot
-                      ? "simulator"
-                      : f.get("provider") || cfg.provider,
-                    confirm_autopilot: autopilot,
-                    controls: autopilot
-                      ? {
-                          delay_seconds: Number(f.get("delay")),
-                          threshold: Number(f.get("threshold")),
-                          daily_limit: Number(f.get("cap")),
-                          opens: Number(f.get("opens")),
-                          closes: Number(f.get("closes")),
-                          greeting: f.get("greeting"),
-                          escalation_words: list("escalation"),
-                          programs: list("programs_list"),
-                          slots: list("slots"),
-                        }
-                      : null,
-                    monthly_limit: Number(f.get("limit")),
-                    verified: f.has("verified"),
-                    facts,
-                  });
-                  await q.refetch();
-                  tell("Assistant settings saved");
-                } catch (err) {
-                  warn((err as Error).message);
-                } finally {
-                  lock(false);
-                }
-              }}
-            >
-              <fieldset disabled={!manager || busy}>
-                <label>
-                  AI provider
-                  <select
-                    key={String(autopilot)}
-                    disabled={autopilot}
-                    name="provider"
-                    defaultValue={autopilot ? "simulator" : cfg.provider}
-                  >
-                    <option value="simulator" disabled={!cfg.demo}>
-                      Local simulator
-                    </option>
-                    <option value="openai" disabled={!cfg.model}>
-                      OpenAI · external API
-                    </option>
-                  </select>
-                </label>
-                <label>
-                  Operating mode
-                  <select
-                    name="mode"
-                    value={mode}
-                    onChange={(e) =>
-                      setDraftMode({ revision, value: e.target.value })
-                    }
-                  >
-                    <option>Manual</option>
-                    <option disabled={!cfg.demo && !cfg.model}>Copilot</option>
-                    <option value="Autopilot" disabled={!canAutomate}>
-                      Autopilot · demo only
-                    </option>
-                  </select>
-                </label>
-                <label>
-                  {autopilot
-                    ? "Monthly auto-reply limit"
-                    : "Monthly draft limit"}
-                  <input
-                    type="number"
-                    name="limit"
-                    min="1"
-                    max="10000"
-                    required
-                    defaultValue={cfg.monthly_limit}
-                  />
-                </label>
-                {autopilot && (
-                  <AutopilotFields
-                    controls={cfg.controls}
-                    zone={cfg.automation.zone}
-                  />
+              <details>
+                <summary>
+                  Recent decisions ({cfg.automation.events.length})
+                </summary>
+                {cfg.automation.events.length === 0 && (
+                  <p>No simulated Autopilot activity.</p>
                 )}
-                <label>
-                  Greeting tone
-                  <select name="tone" defaultValue={cfg.voice.tone}>
-                    {["Default", "Warm", "Professional", "Concise"].map((t) => (
-                      <option key={t}>{t}</option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Custom greeting · overrides tone and automatic introduction
-                  <input
-                    name="intro"
-                    maxLength={140}
-                    defaultValue={cfg.voice.greeting}
-                    placeholder="Hi #parent_first_name# from #daycare_name#!"
-                  />
-                </label>
-                <label>
-                  Writing instructions · OpenAI staff summaries and
-                  recommendations only
-                  <textarea
-                    name="instructions"
-                    maxLength={400}
-                    defaultValue={cfg.voice.instructions}
-                  />
-                </label>
-                {Object.entries(topics).map(([k, title]) => (
-                  <label key={k}>
-                    {title}
-                    <textarea
-                      maxLength={450}
-                      name={k}
-                      rows={3}
-                      defaultValue={cfg.facts[k] || ""}
-                      placeholder="Unverified · Ask the team"
-                    />
-                  </label>
+                {cfg.automation.events.map((event) => (
+                  <div key={event.id} className="msgbar">
+                    <div>
+                      <strong>
+                        {event.name} · {event.intent || "Awaiting review"}
+                      </strong>
+                      <p>
+                        {event.reason || "Queued"}{" "}
+                        {event.score != null &&
+                          " · Rule score " + event.score + "/100"}
+                      </p>
+                      <time>
+                        {event.state === "Pending" ? "Due " : ""}
+                        {new Date(
+                          event.state === "Pending" ? event.due : event.created,
+                        ).toLocaleString(undefined, {
+                          timeZone: cfg.automation.zone,
+                        })}
+                      </time>
+                    </div>
+                    <small>{event.state}</small>
+                    <button
+                      className="light"
+                      onClick={() => navigate("Conversations", cid, event.lead)}
+                    >
+                      View thread
+                    </button>
+                  </div>
                 ))}
-              </fieldset>
-              {!canAutomate && (
+              </details>
+            </section>
+            <section>
+              <h2>OpenAI usage this month</h2>
+              <p>
+                {cfg.model
+                  ? "Configured model · " + cfg.model
+                  : "OpenAI disabled or missing server configuration"}{" "}
+                · {cfg.metering.requests} requests · {cfg.metering.failures}{" "}
+                failed · {cfg.metering.pending} in progress
+              </p>
+              <p>
+                {cfg.metering.input_tokens} input tokens (
+                {cfg.metering.cached_tokens} cached) ·{" "}
+                {cfg.metering.output_tokens} output tokens ·{" "}
+                {cfg.metering.estimated_usd !== null
+                  ? "Estimated USD " + cfg.metering.estimated_usd
+                  : "No priced usage"}
+                {cfg.metering.unpriced > 0 &&
+                  " · " + cfg.metering.unpriced + " requests without estimates"}
+              </p>
+            </section>
+          </div>
+          <div hidden={tab !== "Knowledge"}>
+            {" "}
+            {manager && (
+              <Knowledge
+                key={cid}
+                user={d.user_id}
+                cid={cid}
+                api={api}
+                tell={tell}
+                refresh={() => void q.refetch()}
+              />
+            )}
+          </div>
+          <div hidden={tab !== "Assistant settings"}>
+            {" "}
+            <section>
+              <h2>Centre knowledge</h2>
+              <p>
+                Only enter confirmed, parent-facing information. Leave unknown
+                details blank. Copilot uses verified answers. It cannot confirm
+                bookings or check live vacancies.
+              </p>
+              {cfg.verified && (
                 <p>
-                  Autopilot requires demo mode and an active Automations
-                  entitlement.
+                  <CheckCheck /> Verified by a workspace manager ·{" "}
+                  {new Date(cfg.updated).toLocaleString()}
                 </p>
               )}
-              {manager && (
-                <div className="msgbar">
+              <form
+                key={cid + cfg.updated}
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const f = new FormData(e.currentTarget);
+                  const facts = Object.fromEntries(
+                    Object.keys(topics)
+                      .map((k) => [k, String(f.get(k) || "").trim()])
+                      .filter(([, v]) => v),
+                  );
+                  const list = (key: string) =>
+                    String(f.get(key) || "")
+                      .split(/[,\n]/)
+                      .map((v) => v.trim())
+                      .filter(Boolean);
+                  if (
+                    autopilot &&
+                    !confirm(
+                      "Enable automatic simulated replies for " +
+                        centre.name +
+                        "? Configured qualification and booking actions will update demo records. Pending decisions will be cancelled.",
+                    )
+                  )
+                    return;
+                  lock(true);
+                  warn("");
+                  try {
+                    await api("copilot/" + cid, {
+                      voice: {
+                        tone: f.get("tone"),
+                        greeting: f.get("intro"),
+                        instructions: f.get("instructions"),
+                      },
+                      mode: f.get("mode"),
+                      provider: autopilot
+                        ? "simulator"
+                        : f.get("provider") || cfg.provider,
+                      confirm_autopilot: autopilot,
+                      controls: autopilot
+                        ? {
+                            delay_seconds: Number(f.get("delay")),
+                            threshold: Number(f.get("threshold")),
+                            daily_limit: Number(f.get("cap")),
+                            opens: Number(f.get("opens")),
+                            closes: Number(f.get("closes")),
+                            greeting: f.get("greeting"),
+                            escalation_words: list("escalation"),
+                            programs: list("programs_list"),
+                            slots: list("slots"),
+                          }
+                        : null,
+                      monthly_limit: Number(f.get("limit")),
+                      verified: f.has("verified"),
+                      facts,
+                    });
+                    await q.refetch();
+                    tell("Assistant settings saved");
+                  } catch (err) {
+                    warn((err as Error).message);
+                  } finally {
+                    lock(false);
+                  }
+                }}
+              >
+                <fieldset disabled={!manager || busy}>
                   <label>
-                    <input type="checkbox" name="verified" /> I checked these
-                    details with the centre.
+                    AI provider
+                    <select
+                      key={String(autopilot)}
+                      disabled={autopilot}
+                      name="provider"
+                      defaultValue={autopilot ? "simulator" : cfg.provider}
+                    >
+                      <option value="simulator" disabled={!cfg.demo}>
+                        Local simulator
+                      </option>
+                      <option value="openai" disabled={!cfg.model}>
+                        OpenAI · external API
+                      </option>
+                    </select>
                   </label>
-                  <button disabled={busy}>Save assistant</button>
-                </div>
-              )}
-              {error && <p role="alert">{error}</p>}
-            </form>
-            <button
-              className="light"
-              onClick={() => navigate("Conversations", cid, "")}
-            >
-              Open Conversations →
-            </button>
-          </section>
-          <section>
-            <h2>Recent draft activity</h2>
-            {!cfg.recent.length && (
-              <p>
-                No drafts yet. Enable Copilot, then open a parent conversation
-                to review a suggestion.
-              </p>
-            )}
-            {cfg.recent.map((r) => (
-              <div key={r.id} className="msgbar">
-                <div>
-                  <strong>
-                    {r.name} · {r.intent}
-                  </strong>
-                  <p>
-                    {r.provider === "openai" ? "OpenAI" : "Simulator"} ·{" "}
-                    {r.recommendation}
-                  </p>
-                  {r.approved_body && !cfg.demo && (
-                    <details>
-                      <summary>Approved text · unsent</summary>
-                      <p>{r.approved_body}</p>
-                    </details>
+                  <label>
+                    Operating mode
+                    <select
+                      name="mode"
+                      value={mode}
+                      onChange={(e) =>
+                        setDraftMode({ revision, value: e.target.value })
+                      }
+                    >
+                      <option>Manual</option>
+                      <option disabled={!cfg.demo && !cfg.model}>
+                        Copilot
+                      </option>
+                      <option value="Autopilot" disabled={!canAutomate}>
+                        Autopilot · demo only
+                      </option>
+                    </select>
+                  </label>
+                  <label>
+                    {autopilot
+                      ? "Monthly auto-reply limit"
+                      : "Monthly draft limit"}
+                    <input
+                      type="number"
+                      name="limit"
+                      min="1"
+                      max="10000"
+                      required
+                      defaultValue={cfg.monthly_limit}
+                    />
+                  </label>
+                  {autopilot && (
+                    <AutopilotFields
+                      controls={cfg.controls}
+                      zone={cfg.automation.zone}
+                    />
                   )}
-                  <time>{new Date(r.created).toLocaleString()}</time>
-                </div>
-                <small>{r.state}</small>
-                <button
-                  className="light"
-                  onClick={() => navigate("Conversations", cid, r.lead)}
-                >
-                  View thread
-                </button>
-              </div>
-            ))}
-          </section>
+                  <label>
+                    Greeting tone
+                    <select name="tone" defaultValue={cfg.voice.tone}>
+                      {["Default", "Warm", "Professional", "Concise"].map(
+                        (t) => (
+                          <option key={t}>{t}</option>
+                        ),
+                      )}
+                    </select>
+                  </label>
+                  <label>
+                    Custom greeting · overrides tone and automatic introduction
+                    <input
+                      name="intro"
+                      maxLength={140}
+                      defaultValue={cfg.voice.greeting}
+                      placeholder="Hi #parent_first_name# from #daycare_name#!"
+                    />
+                  </label>
+                  <label>
+                    Writing instructions · OpenAI staff summaries and
+                    recommendations only
+                    <textarea
+                      name="instructions"
+                      maxLength={400}
+                      defaultValue={cfg.voice.instructions}
+                    />
+                  </label>
+                  {Object.entries(topics).map(([k, title]) => (
+                    <label key={k}>
+                      {title}
+                      <textarea
+                        maxLength={450}
+                        name={k}
+                        rows={3}
+                        defaultValue={cfg.facts[k] || ""}
+                        placeholder="Unverified · Ask the team"
+                      />
+                    </label>
+                  ))}
+                </fieldset>
+                {!canAutomate && (
+                  <p>
+                    Autopilot requires demo mode and an active Automations
+                    entitlement.
+                  </p>
+                )}
+                {manager && (
+                  <div className="msgbar">
+                    <label>
+                      <input type="checkbox" name="verified" /> I checked these
+                      details with the centre.
+                    </label>
+                    <button disabled={busy}>Save assistant</button>
+                  </div>
+                )}
+                {error && <p role="alert">{error}</p>}
+              </form>
+              <button
+                className="light"
+                onClick={() => navigate("Conversations", cid, "")}
+              >
+                Open Conversations →
+              </button>
+            </section>
+          </div>{" "}
         </>
       )}
     </div>
@@ -692,6 +718,11 @@ function AutopilotFields({
   controls: Controls;
   zone: string;
 }) {
+  const [programs, write] = useState(c.programs.join("\n"));
+  const rows = programs
+    .split("\n")
+    .map((s) => s.trim())
+    .filter(Boolean);
   return (
     <>
       <div className="autoinfo">
@@ -781,12 +812,27 @@ function AutopilotFields({
           placeholder="One phrase per line"
         />
       </label>
+      <Programmes
+        name=""
+        allowUnsure={false}
+        label="Age programmes for qualification"
+        value={rows.filter((k) => bands.includes(k)).join(" | ")}
+        change={(v) =>
+          write(
+            [
+              ...rows.filter((k) => !bands.includes(k)),
+              ...(v ? v.split(" | ") : []),
+            ].join("\n"),
+          )
+        }
+      />
       <label>
         Programs for qualification
         <textarea
           name="programs_list"
           rows={3}
-          defaultValue={c.programs.join("\n")}
+          value={programs}
+          onChange={(e) => write(e.target.value)}
           placeholder="One program per line"
         />
       </label>

@@ -180,17 +180,36 @@ class Centre(BaseModel):
     tier: Name
 
 
+class NewCentre(Centre):
+    profile: dict[str, str | None] | None = None
+
+
 @app.post("/api/v1/centres")
-def create(data: Centre, ctx=Depends(session)):
+def create(data: NewCentre, ctx=Depends(session)):
     db, u = ctx
     require(u, "admin")
     if data.enrolled > data.capacity:
         raise HTTPException(422, "Enrollment exceeds capacity")
+    from .locations import Location
+
+    profile = None
+    if data.profile is not None:
+        try:
+            profile = Location.model_validate(data.profile)
+        except ValueError as exc:
+            raise HTTPException(
+                422, "Check the centre address, phone and local preferences."
+            ) from exc
     row = query(
         db,
-        "insert into centres(agency,name,owner_name,capacity,enrolled,target,tier) values(:a,:name,:owner_name,:capacity,:enrolled,:target,:tier) returning id",
+        """insert into centres(agency,name,owner_name,capacity,enrolled,target,tier,zone,location)
+        values(:a,:name,:owner_name,:capacity,:enrolled,:target,:tier,:zone,cast(:location as jsonb)) returning id""",
         a=u.agency,
-        **data.model_dump(),
+        zone=profile.zone if profile else "UTC",
+        location=profile.model_dump_json(exclude={"capacity", "zone"})
+        if profile
+        else "{}",
+        **data.model_dump(exclude={"profile"}),
     ).one()
     assign(db, u.agency, row.id, data.template)
     if demo:

@@ -256,47 +256,53 @@ function Media({ src, api }: { src: string; api: Context["api"] }) {
 type PreviewProps = { brief: Brief; api: Context["api"]; path: string };
 function Preview({ brief: b, api, path }: PreviewProps) {
   return (
-    <>
-      <p>
-        <b>{b.objective}</b> · Target {b.target} enrollments
-      </p>
-      <p>
-        {b.audience} · {b.location}
-        {b.target_profile && (
-          <span className="block">
-            Reviewed address ·{" "}
-            {[
-              b.target_profile.street,
-              b.target_profile.city,
-              b.target_profile.region,
-              b.target_profile.postal,
-              b.target_profile.country,
-            ]
-              .filter(Boolean)
-              .join(", ")}{" "}
-            {b.target_profile.radius &&
-              " · " + b.target_profile.radius + " " + b.target_profile.units}
-          </span>
-        )}
-      </p>
-      {b.offer && <p>Offer · {b.offer}</p>}
-      <small>Team · {b.assigned.join(", ") || "Unassigned"}</small>
-      <div className="creativeGrid">
-        {b.creatives.map((v, i) => (
-          <article key={i}>
-            <small>Variation {i + 1}</small>
-            <p>{v.copy}</p>
-            {v.media && <Media api={api} src={path + "/media/" + v.media} />}
-            <h3>{v.headline}</h3>
-            <p>{v.description}</p>
-            <a href={v.url} target="_blank" rel="noopener noreferrer">
-              {v.cta} ↗
-            </a>
-            <small>{v.url}</small>
-          </article>
-        ))}
+    <div className="v3-split">
+      <div>
+        <h3>Campaign brief</h3>
+        <p>
+          <b>{b.objective}</b> · Target {b.target} enrollments
+        </p>
+        <p>
+          {b.audience} · {b.location}
+          {b.target_profile && (
+            <span className="block">
+              Reviewed address ·{" "}
+              {[
+                b.target_profile.street,
+                b.target_profile.city,
+                b.target_profile.region,
+                b.target_profile.postal,
+                b.target_profile.country,
+              ]
+                .filter(Boolean)
+                .join(", ")}{" "}
+              {b.target_profile.radius &&
+                " · " + b.target_profile.radius + " " + b.target_profile.units}
+            </span>
+          )}
+        </p>
+        {b.offer && <p>Offer · {b.offer}</p>}
+        <small>Team · {b.assigned.join(", ") || "Unassigned"}</small>
       </div>
-    </>
+      <div>
+        <h3>Creative variations</h3>
+        <div className="creativeGrid">
+          {b.creatives.map((v, i) => (
+            <article key={i}>
+              <small>Variation {i + 1}</small>
+              <p>{v.copy}</p>
+              {v.media && <Media api={api} src={path + "/media/" + v.media} />}
+              <h3>{v.headline}</h3>
+              <p>{v.description}</p>
+              <a href={v.url} target="_blank" rel="noopener noreferrer">
+                {v.cta} ↗
+              </a>
+              <small>{v.url}</small>
+            </article>
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }
 const empty = (): Creative => ({
@@ -640,7 +646,8 @@ function Panel(
         </details>
       )}
       {manage && (
-        <>
+        <div className="v3-decision">
+          <h3>Review decision</h3>
           <label>
             Review comment
             <textarea
@@ -688,10 +695,10 @@ function Panel(
               </button>
             )}
           </div>
-        </>
+        </div>
       )}
       {feedback}
-      <details>
+      <details className="timeline">
         <summary>Review history · {r.history.length}</summary>
         {r.history.map((e) => (
           <article key={e.id}>

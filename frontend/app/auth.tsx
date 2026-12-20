@@ -1,7 +1,8 @@
 "use client";
 import { SignIn, SignUp, useAuth } from "@clerk/nextjs";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { StepHeader } from "./onboarding/workspace-choice";
 import { Public } from "./marketing";
 import { Feedback, Logo } from "./ui";
 export function AccessFrame({ children }: { children: ReactNode }) {
@@ -26,10 +27,13 @@ export function AccessFrame({ children }: { children: ReactNode }) {
     </Public>
   );
 }
-type Options = { mode: string; token?: string };
+type Options = { role?: "care" | "agency"; mode: string; token?: string };
 export function Auth(options: Options) {
   return (
     <AccessFrame>
+      {["sign-up", "verify-email"].includes(options.mode) && (
+        <StepHeader step={2} />
+      )}
       {process.env.NEXT_PUBLIC_DEMO === "1" ? (
         <>
           <h1>
@@ -57,10 +61,18 @@ export function Auth(options: Options) {
     </AccessFrame>
   );
 }
-function Identity({ mode, token }: Options) {
+function Identity({ mode, token, role }: Options) {
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const [busy, lock] = useState(false),
     [error, warn] = useState("");
+  const suffix = role ? "?role=" + role : "";
+  const next = token
+    ? "/invite/" + encodeURIComponent(token)
+    : "/onboarding" + suffix;
+  useEffect(() => {
+    if (isSignedIn && role && !token) window.location.replace(next);
+  }, [isSignedIn, role, token, next]);
+  if (isSignedIn && role && !token) return <p>Opening setup…</p>;
   if (!isLoaded) return <p role="status">Loading account…</p>;
   if (isSignedIn)
     return token ? (
@@ -115,7 +127,7 @@ function Identity({ mode, token }: Options) {
         </Link>
       </>
     );
-  const next = token ? "/invite/" + encodeURIComponent(token) : "/onboarding";
+
   if (mode === "sign-up" || mode === "verify-email")
     return (
       <>
@@ -125,7 +137,19 @@ function Identity({ mode, token }: Options) {
             registration if your session expired.
           </p>
         )}
-        <SignUp routing="hash" forceRedirectUrl={next} signInUrl="/sign-in" />
+        {role && (
+          <div className="role-summary">
+            {role === "care" ? "Childcare business" : "Marketing agency"} ·{" "}
+            <Link href={"/sign-up" + suffix}>Change</Link>
+          </div>
+        )}
+        <SignUp
+          routing="hash"
+          unsafeMetadata={role ? { workspacePreference: role } : undefined}
+          forceRedirectUrl={next}
+          signInForceRedirectUrl={next}
+          signInUrl={"/sign-in" + suffix}
+        />
       </>
     );
   return (
@@ -139,8 +163,8 @@ function Identity({ mode, token }: Options) {
       {token && <h1>Sign in to accept your invitation</h1>}
       <SignIn
         routing="hash"
-        forceRedirectUrl={token ? next : "/"}
-        signUpUrl={token ? undefined : "/sign-up"}
+        forceRedirectUrl={token || role ? next : "/"}
+        signUpUrl={token ? undefined : "/sign-up" + suffix}
       />
     </>
   );

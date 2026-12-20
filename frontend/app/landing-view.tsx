@@ -1,4 +1,5 @@
 "use client";
+import { LeadBands, Phone } from "./onboarding/controls";
 import { useState, type FormEvent } from "react";
 import { ArrowRight, Check, MapPin, Flower2 } from "lucide-react";
 
@@ -63,46 +64,14 @@ export function LandingView({
               </li>
             ))}
           </ul>
-          <svg className="hills" aria-hidden="true" viewBox="0 0 460 130">
-            <circle cx="330" cy="54" r="38" fill="#f6bc5a" />
-            <path
-              d="M0 125Q85 0 226 88T460 89V130H0Z"
-              fill="currentColor"
-              opacity=".16"
-            />
-            <path
-              d="M130 130Q330 24 460 87V130Z"
-              fill="currentColor"
-              opacity=".32"
-            />
-            <path d="M92 107V53L133 23L174 53V107Z" fill="#fffdf5" />
-            <path
-              d="M86 55L133 17L180 55"
-              stroke="#d5734d"
-              strokeWidth="11"
-              strokeLinecap="round"
-              fill="none"
-            />
-            <rect
-              x="122"
-              y="68"
-              width="22"
-              height="39"
-              fill="currentColor"
-              rx="6"
-            />
-            {[48, 210, 403].map((x, i) => (
-              <g key={x} transform={"translate(" + x + " " + i * 5 + ")"}>
-                <path d="M0 108V55" stroke="currentColor" strokeWidth="5" />
-                <ellipse
-                  cy="50"
-                  rx={18 + i * 2}
-                  ry={29 + i * 2}
-                  fill="currentColor"
-                />
-              </g>
-            ))}
-          </svg>
+          {c.programs.length > 0 && (
+            <div className="v3-programs">
+              <h2>Programmes</h2>
+              {c.programs.map((name, i) => (
+                <span key={i}>{name}</span>
+              ))}
+            </div>
+          )}
         </div>
         <div className="familyForm">
           {done ? (
@@ -139,17 +108,8 @@ export function LandingView({
                       autoComplete="email"
                     />
                   </label>
-                  {c.phone && (
-                    <label>
-                      Phone number (optional)
-                      <input
-                        type="tel"
-                        autoComplete="tel"
-                        name="phone"
-                        maxLength={25}
-                      />
-                    </label>
-                  )}
+                  {c.phone && <Phone label="Phone number" />}
+                  <LeadBands />
                   {c.programs.length > 0 && (
                     <label>
                       Program

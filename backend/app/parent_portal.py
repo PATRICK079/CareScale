@@ -7,10 +7,20 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from . import membership
-from .growth import Change, Money, Note, Payload, centre, change, history, record
+from .growth import (
+    Change,
+    Money,
+    Note,
+    Payload,
+    canonical_ages,
+    centre,
+    change,
+    history,
+    record,
+)
 from .main import Name, engine, query, session
 
 router = APIRouter(prefix="/api/v1", tags=["Parent enrollment"])
@@ -35,10 +45,15 @@ class Answers(Payload):
     guardian: Name | None = None
     relationship: Name | None = None
     child: Name | None = None
-    age_group: Literal["Infant", "Toddler", "Preschool", "School age"] | None = None
+    age_group: str | None = None
     program: Name | None = None
     schedule: Name | None = None
     start: date | None = None
+
+    @field_validator("age_group")
+    @classmethod
+    def ages(cls, value):
+        return canonical_ages(value)
 
 
 class Parent(Payload):

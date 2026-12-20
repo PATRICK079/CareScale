@@ -1791,7 +1791,12 @@ def test_verified_setup(monkeypatch):
                     client.post("/api/v1/setup/complete", json=data).status_code == 422
                 )
                 info.update(
-                    street="1 Main", city="Chicago", region="IL", postal="60601"
+                    street="1 Main",
+                    city="Chicago",
+                    region="IL",
+                    postal="60601",
+                    program="0–5 years | 6–10 years",
+                    phone="+13125550123",
                 )
             for existing in [False, True]:
                 assert (
@@ -1804,6 +1809,8 @@ def test_verified_setup(monkeypatch):
                 assert (
                     rows[0]["partner"] is None
                     and rows[0]["location"]["street"] == "1 Main"
+                    and rows[0]["location"]["program"] == info["program"]
+                    and rows[0]["location"]["phone"] == info["phone"]
                 )
     finally:
         app.dependency_overrides.pop(identify, None)
@@ -1903,3 +1910,109 @@ def test_campaign_review_uses_persisted_centre_address():
         ).status_code
         == 409
     )
+
+
+def test_centre_profile_creation_and_legacy_update():
+    profile = dict(
+        country="NG",
+        city="Lagos",
+        street="1 Example Road",
+        region="Lagos",
+        zone="Africa/Lagos",
+        currency="NGN",
+        units="km",
+        language="en",
+        phone="+2348031234567",
+        program="0–5 years | 6–10 years",
+    )
+    payload = dict(
+        name="Care " + str(uuid4()),
+        owner_name="Example",
+        tier="Standard",
+        target=2,
+        enrolled=0,
+        capacity=20,
+        profile=profile,
+    )
+    path = "/api/v1/centres"
+    assert (
+        client.post(
+            path,
+            headers=auth("admin"),
+            json={**payload, "profile": {**profile, "zone": "Invalid"}},
+        ).status_code
+        == 422
+    )
+    cid = client.post(path, headers=auth("admin"), json=payload).json()["id"]
+    subject = "owner-" + cid
+    assert client.post(path, headers=auth(subject), json=payload).status_code == 403
+    row = centres(subject)[0]
+    assert row["location"]["program"] == profile["program"]
+    assert row["zone"] == "Africa/Lagos"
+    assert row["location"]["phone"] == profile["phone"]
+    assert all(c["id"] != cid for c in centres("other"))
+    legacy = {k: v for k, v in profile.items() if k != "program"}
+    assert (
+        client.post(
+            "/api/v1/business/location", headers=auth(subject), json=legacy
+        ).status_code
+        == 200
+    )
+    assert centres(subject)[0]["location"]["program"] == profile["program"]
+    assert (
+        client.post(
+            "/api/v1/business/location",
+            headers=auth(subject),
+            json={**legacy, "program": None},
+        ).status_code
+        == 200
+    )
+    assert not centres(subject)[0]["location"].get("program")
+
+
+def test_age_programme_values():
+    from pydantic import ValidationError
+
+    from app.growth import canonical_ages
+    from app.landing import Inquiry
+    from app.parent_portal import Answers
+
+    assert canonical_ages("Infant") == "Infant"
+    assert canonical_ages("6–10 years | 0–5 years") == "0–5 years | 6–10 years"
+    assert canonical_ages("Not sure") == "Not sure"
+    assert canonical_ages(None) is None
+    try:
+        canonical_ages("Toddlers")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("unknown age group was accepted")
+    assert Answers(age_group="School age").age_group == "School age"
+    assert (
+        Answers(age_group="13+ years | 0–5 years").age_group
+        == "0–5 years | 13+ years"
+    )
+    inquiry = Inquiry(
+        visit=uuid4(),
+        version=1,
+        name="Sam",
+        email="sam@example.org",
+        contact=True,
+        age_range="11–12 years",
+        phone="+2348031234567",
+    )
+    assert inquiry.age_range == "11–12 years"
+    assert inquiry.phone == "+2348031234567"
+    try:
+        Inquiry(
+            visit=uuid4(),
+            version=1,
+            name="Sam",
+            email="sam@example.org",
+            contact=True,
+            age_range="Preschool room",
+        )
+    except ValidationError:
+        pass
+    else:
+        raise AssertionError("free-form age range was accepted")

@@ -147,7 +147,23 @@ export function Solutions() {
       <div className="site-grid two">
         {["Childcare businesses", "Marketing agencies"].map((t, i) => (
           <Panel key={t}>
+            {i ? <UsersRound /> : <MapPin />}
             <h3>{t}</h3>
+            <ul className="benefit-list">
+              {(i
+                ? [
+                    "Client reporting",
+                    "Campaign approvals",
+                    "Agency sales pipeline",
+                  ]
+                : ["Parent enquiries", "Tour scheduling", "Enrolment tracking"]
+              ).map((x) => (
+                <li key={x}>
+                  <Check size={15} />
+                  {x}
+                </li>
+              ))}
+            </ul>
             <p>
               {i
                 ? "Manage client campaigns and reporting while keeping agency prospects separate."

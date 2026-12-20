@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import { GraduationCap, LockKeyhole } from "lucide-react";
+import { Programmes } from "../onboarding/controls";
 type Application = {
   centre: string;
   state: string;
@@ -31,6 +32,18 @@ const fields = [
   ["schedule", "Preferred days and hours"],
   ["start", "Preferred start date"],
 ];
+function AgeGroup({ initial }: { initial: string }) {
+  const [value, set] = useState(initial);
+  return (
+    <Programmes
+      name="age_group"
+      label="Age group"
+      optional={false}
+      value={value}
+      change={set}
+    />
+  );
+}
 async function request(token: string, body: object) {
   const res = await fetch("/api/v1/parent-portal", {
     method: "POST",
@@ -131,7 +144,7 @@ export default function Portal() {
     record.state,
   );
   return (
-    <div className="familyPage livePage Ocean enrollmentPortal">
+    <div className="familyPage livePage Forest enrollmentPortal">
       <div className="familyContent">
         <div className="familyIntro">
           <strong>
@@ -139,7 +152,19 @@ export default function Portal() {
             {record.centre}
           </strong>
           <h1>Enrollment application</h1>
-          <b>{record.state}</b>
+          <span className="v3-pill">{record.state}</span>
+          <ol className="v3-track">
+            {["Family details", "Centre review", "Decision"].map((stage, i) => (
+              <li
+                key={stage}
+                data-active={
+                  i === (editable ? 0 : record.state === "Submitted" ? 1 : 2)
+                }
+              >
+                {stage}
+              </li>
+            ))}
+          </ol>
           <p>{steps[record.state]}</p>
           {record.feedback && (
             <div className="portalFeedback">
@@ -169,23 +194,12 @@ export default function Portal() {
               onChange={() => tell("")}
             >
               <fieldset disabled={busy}>
-                {fields.map(([k, label]) => (
-                  <label key={k}>
-                    {label}
-                    {k === "age_group" ? (
-                      <select
-                        name={k}
-                        required
-                        defaultValue={record.answers[k] || ""}
-                      >
-                        <option value="">Select an age group</option>
-                        {["Infant", "Toddler", "Preschool", "School age"].map(
-                          (t) => (
-                            <option key={t}>{t}</option>
-                          ),
-                        )}
-                      </select>
-                    ) : (
+                {fields.map(([k, label]) =>
+                  k === "age_group" ? (
+                    <AgeGroup key={k} initial={record.answers[k] || ""} />
+                  ) : (
+                    <label key={k}>
+                      {label}
                       <input
                         type={k === "start" ? "date" : "text"}
                         required
@@ -193,9 +207,9 @@ export default function Portal() {
                         maxLength={150}
                         defaultValue={record.answers[k] || ""}
                       />
-                    )}
-                  </label>
-                ))}
+                    </label>
+                  ),
+                )}
                 <label className="permission">
                   <input type="checkbox" required name="confirmed" />I am
                   authorized to apply for this child and confirm these details
